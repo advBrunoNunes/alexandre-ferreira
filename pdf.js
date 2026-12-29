@@ -92,6 +92,7 @@ async function gerar(F,op){
       grupo.forEach((g,k)=>{const x=M+k*(cw+12);escreve(g[0].toUpperCase(),x,y+8,7,true,E.tx);g[1].forEach((l,j)=>escreve(l,x,y+21+j*13,10,false,E.tx));traco(x,y+12+linhas*13+2,x+cw,y+12+linhas*13+2,E.borda)});
       y+=h;
     }
+    if(junto&&!F.obs)y+=8;
     if(!junto||F.obs){
       if(!cabe(30))continuacao();
       escreve("OBSERVAÇÕES GERAIS",M,y+8,7,true,E.tx);y+=10;
@@ -115,24 +116,32 @@ async function gerar(F,op){
     /* linha mais alta que uma folha é dividida: nada pode passar da margem de baixo */
     const nomeDia=d.nome||"",livre=H-2*M-(linhasCont.length*11+16)-altTitulo(nomeDia+" (continuação)")-altTh-(junto?0:ALT_ASSINA)-2*folga,cabem=Math.max(1,Math.floor(livre/entre));
     const linhas=d.exs.flatMap((e,i)=>{const v={n:String(i+1),g:e.g,ex:e.n,s:e.s,r:e.r,c:e.c,d:e.d,o:e.o};
-      const cel=cols.map(c=>celula(v[c.k]||"",c.w-6,tam,c.k==="ex")),total=Math.max(...cel.map(x=>x.linhas.length)),partes=[];
-      for(let k=0;k<total;k+=cabem)partes.push({cel:cel.map(x=>({corpo:x.corpo,linhas:x.linhas.slice(k,k+cabem)})),h:Math.min(cabem,total-k)*entre+2*folga});
+      const cel=cols.map(c=>{const x=celula(v[c.k]||"",c.w-6,tam,c.k==="ex"),nb=x.linhas.length;if(c.k==="ex"&&e.rot){const m=celula(e.rot,c.w-6,x.corpo,false);x.linhas=x.linhas.concat(m.linhas)}return {...x,nb}}),total=Math.max(...cel.map(x=>x.linhas.length)),partes=[];
+      for(let k=0;k<total;k+=cabem)partes.push({lig:e.lig,cab:e.cab&&!k,cel:cel.map(x=>({corpo:x.corpo,nb:x.nb-k,linhas:x.linhas.slice(k,k+cabem)})),h:Math.min(cabem,total-k)*entre+2*folga});
       return partes});
+    /* exercícios ligados ficam juntos na mesma folha, quando cabem; o título acompanha o conjunto */
+    const altBloco=i=>{let h=linhas[i].h,k=i+1;if(!linhas[i].cab)return h;while(k<linhas.length&&linhas[k].lig&&!linhas[k].cab)h+=linhas[k++].h;
+      return h>livre?linhas[i].h:h+(!junto&&k===linhas.length?ALT_ASSINA:0)};
     if(di&&!junto)continuacao();
-    const primeira=linhas.length?linhas[0].h+altTh:0,precisa=altTitulo(nomeDia)+primeira+(!junto&&linhas.length<2?ALT_ASSINA:0);
+    const primeira=linhas.length?altBloco(0)+altTh:0,precisa=altTitulo(nomeDia)+primeira+(!junto&&linhas.length<2?ALT_ASSINA:0);
     if(!cabe(precisa))continuacao();
     titulo(nomeDia);
     if(linhas.length)topoTabela();
     linhas.forEach((l,i)=>{
       const extra=!junto&&i===linhas.length-1?ALT_ASSINA:0;
-      if(!cabe(l.h+extra)){continuacao();titulo(nomeDia+" (continuação)");topoTabela()}
+      if(!cabe(Math.max(altBloco(i),l.h+extra))){continuacao();titulo(nomeDia+" (continuação)");topoTabela()}
       ret(M,y,util,l.h,i%2?E.zebra:E.linha);
-      let x=M;l.cel.forEach((c,k)=>{c.linhas.forEach((t,j)=>escreve(t,x+3,y+folga+tam*0.95+j*entre,c.corpo,cols[k].k==="ex",E.rt));x+=cols[k].w});
-      grade(y,l.h);y+=l.h;
+      let x=M;l.cel.forEach((c,k)=>{c.linhas.forEach((t,j)=>escreve(t,x+3,y+folga+tam*0.95+j*entre,c.corpo,cols[k].k==="ex"&&j<c.nb,E.rt));x+=cols[k].w});
+      grade(y,l.h);if(l.lig)ret(M-5,y+(l.cab?3:0),3.5,l.h-(l.cab?3:0),"#d4a63c");y+=l.h;
     });
     if(junto)y+=10;else{if(!cabe(ALT_ASSINA))continuacao();assinaturas()}
   });
   if(junto){if(!cabe(ALT_ASSINA))continuacao();assinaturas()}
+  /* explicação só dos métodos usados nesta ficha */
+  const usados=[...new Set(F.days.flatMap(d=>d.exs.map(e=>e.m)).filter(m=>m&&op.metodos&&op.metodos[m]))];
+  if(usados.length){const textos=usados.map(m=>quebrar(m+": "+op.metodos[m],util,10,false));
+    y+=junto?10:18;if(!cabe(22+textos[0].length*13))continuacao();y+=16;escreve("Como fazer",M,y-3,12,true,E.tx);y+=4;
+    for(const t of textos){if(!cabe(t.length*13+3))continuacao();for(const l of t){y+=13;escreve(l,M,y-2,10,false,E.tx)}y+=3}}
 
   return {blob:montar(paginas,imgs,W,H),paginas:paginas.length};
 }

@@ -92,6 +92,10 @@ a.zap{font-weight:600;font-size:14px;padding:9px 14px;border-radius:8px;border:1
 .abas-al{display:flex;gap:4px;background:#0b0b0d;border-radius:12px;padding:4px;margin-top:8px}
 .abas-al button{flex:1;min-width:0;background:transparent;border:0;color:#d4d4d8;padding:9px 2px;font-size:13px}
 .abas-al button.ativa{background:#d4a63c;color:#0b0b0d}
+.metodo{display:flex;gap:4px;margin-top:3px}.metodo button{font-size:12px;padding:5px 8px;text-align:left}.metodo button:first-child{flex:1;min-width:0}.metodo button.com{background:#fdf3d7;border-color:#d4a63c;color:#111827}.metodo .q{flex:none;min-width:34px;text-align:center}
+.junto-de{display:flex;align-items:center;gap:6px;margin:0;padding:7px 0;font-size:12px;text-transform:none}
+tr.grupo-ex td.n{border-left:5px solid #d4a63c}
+.exop small{display:block;font-weight:400;color:#6b7280;margin-top:2px}
 #nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* menu some só com o teclado aberto; caixas, cores, datas e controles não abrem teclado */
 @media(max-width:700px),(max-height:500px){body:has(input:not([type=checkbox],[type=color],[type=range],[type=file],[type=date],[type=time]):focus,textarea:focus) #nav{display:none}}
@@ -169,6 +173,7 @@ th:nth-child(7){width:11%!important}th:nth-child(8){width:21%!important}
 .pv{display:block;white-space:pre-wrap;padding:3px;min-height:1.3em}
 .fields .pv{border-bottom:1px solid var(--tx)}
 .pronly{display:block;margin:6px 0;font-size:10.5pt}
+td .pronly{margin:0;padding:0 3px;font-size:9pt}
 .dayh .pv{font-weight:700;font-size:14pt}
 table{min-width:0}
 .tw{overflow:visible}
@@ -216,7 +221,7 @@ b.personal=b.personal||PERSONAL_PADRAO;b.academia=b.academia||ACADEMIA_PADRAO;
 if(x.semLogo===true){b.semLogo=true;b.logo=""}
 const lh=Number(x.logoh);if(lh>=30&&lh<=200)b.logoh=lh;
 if(x.theme&&typeof x.theme==="object")Object.keys(TH0).forEach(k=>{if(typeof x.theme[k]==="string"&&/^#[0-9a-f]{6}$/i.test(x.theme[k]))b.theme[k]=x.theme[k]});
-if(Array.isArray(x.days)&&x.days.length)b.days=x.days.slice(0,12).map(d=>({nome:S(d&&d.nome),exs:(Array.isArray(d&&d.exs)?d.exs:[]).slice(0,40).map(e=>({g:GR.includes(e&&e.g)?e.g:"",n:S(e&&e.n),s:S(e&&e.s),r:S(e&&e.r),c:S(e&&e.c),d:S(e&&e.d),o:S(e&&e.o)}))}));
+if(Array.isArray(x.days)&&x.days.length)b.days=x.days.slice(0,12).map(d=>({nome:S(d&&d.nome),exs:(Array.isArray(d&&d.exs)?d.exs:[]).slice(0,40).map(e=>({g:GR.includes(e&&e.g)?e.g:"",n:S(e&&e.n),s:S(e&&e.s),r:S(e&&e.r),c:S(e&&e.c),d:S(e&&e.d),o:S(e&&e.o),...(e&&e.m?{m:S(e.m,60),...(e.j===true?{j:true}:{})}:{})}))}));
 return b}
 /* sincronização: preencher com os dois valores públicos do projeto Firebase; vazios, o recurso não aparece */
 const NUVEM={chave:"AIzaSyAwqHkvEg7FmDTB2jANH40y2NUXt9ZVWMI",banco:"https://servidor-app-personal-default-rtdb.firebaseio.com",login:"https://identitytoolkit.googleapis.com/v1",renova:"https://securetoken.googleapis.com/v1"};
@@ -473,6 +478,46 @@ DB.bib.frases.map((t,i)=>linha(t,armBtn("Excluir",()=>{DB.bib.frases.splice(i,1)
 const todosEx=()=>GR.flatMap(g=>LIB[g].map(n=>({n,g}))).concat(DB.bib.ex);
 const exg=nome=>(todosEx().find(e=>e.n.toLowerCase()===nome.trim().toLowerCase())||{}).g;
 /* lista completa para escolher no toque: no celular, o teclado só mostra três sugestões */
+/* métodos de treino: nome, explicação e quantos exercícios ficam ligados (0 = um só) */
+const METODOS=[["Padrão","Séries e repetições tradicionais.",0],["Drop Set","Redução progressiva da carga após atingir a fadiga.",0],["Bi-set","Dois exercícios realizados consecutivamente, sem intervalo.",2],["Tri-set","Três exercícios realizados consecutivamente, sem intervalo.",3],["Super-set","Combinação de dois exercícios realizados em sequência.",2],["Giant Set","Quatro ou mais exercícios realizados consecutivamente.",4],["Rest-pause","Pequenas pausas durante uma série para continuar as repetições.",0],["Myo-reps","Série inicial seguida de pequenas séries com pausas curtas.",0],["Cluster Set","Série dividida em pequenos blocos de repetições.",0],["FST-7","Método com sete séries finais e intervalos curtos.",0],["Isometria","Manutenção da contração muscular por determinado tempo.",0],["Pirâmide crescente","Aumenta a carga e reduz as repetições.",0],["Pirâmide decrescente","Reduz a carga e aumenta as repetições.",0],["Pirâmide completa","Combinação de pirâmide crescente e decrescente.",0],["Pré-exaustão","Exercício isolado antes de um exercício composto.",2],["Pós-exaustão","Exercício isolado após um exercício composto.",2],["Excêntrica acentuada","Maior ênfase na fase de descida.",0],["Concêntrica explosiva","Fase de subida realizada com intenção de velocidade.",0],["Tempo controlado","Controle específico da velocidade de execução.",0],["Repetições lentas","Execução com velocidade reduzida.",0],["Repetições rápidas","Execução com velocidade elevada, mantendo a técnica.",0],["Repetições parciais","Execução utilizando parte da amplitude do movimento.",0],["Pico de contração","Breve sustentação no ponto de maior contração muscular.",0],["Isometria + dinâmica","Combinação de sustentação muscular com repetições.",0],["Mecânico Drop Set","Alteração da dificuldade mecânica para continuar a série.",0],["Repetições forçadas","Repetições adicionais com assistência.",0],["Falha muscular","Execução até não conseguir completar outra repetição.",0],["Falha técnica","Encerramento quando a técnica correta não pode ser mantida.",0],["1½ Rep","Uma repetição completa seguida de meia repetição.",0],["Circuito","Sequência de exercícios realizados com intervalos definidos.",2],["AMRAP","Máximo de repetições tecnicamente corretas dentro do limite estabelecido.",0],["EMOM","Execução de uma quantidade definida de repetições a cada minuto.",0],["Carga constante","Manutenção da mesma carga durante as séries.",0],["Progressão de carga","Aumento gradual da carga.",0],["Progressão de repetições","Aumento gradual do número de repetições.",0],["Complex Set","Combinação de exercício de força com exercício explosivo.",2],["Superset agonista-antagonista","Combinação de músculos com ações opostas.",2],["Superset agonista-agonista","Combinação de exercícios para o mesmo grupo muscular.",2],["Treino alternado","Alternância entre exercícios ou membros.",0],["Série combinada","Combinação de diferentes formas de execução na mesma sequência.",0]];
+const metodo=n=>METODOS.find(m=>m[0]===n);
+const tamGrupo=n=>(metodo(n)||[0,0,0])[2];
+const ligado=(exs,i)=>i>0&&!!exs[i].j&&!!tamGrupo(exs[i].m)&&exs[i-1].m===exs[i].m;
+function posGrupo(exs,i){let a=i;while(ligado(exs,a))a--;let b=a;while(b+1<exs.length&&ligado(exs,b+1))b++;return b>a?[i-a+1,b-a+1]:null}
+const rotuloMetodo=(exs,i)=>{const m=exs[i].m;if(!m)return"";const p=posGrupo(exs,i);return p?m+" "+p[0]+"/"+p[1]:m};
+const semMetodo=e=>{delete e.m;delete e.j};
+const limiteGrupo=n=>n==="Giant Set"||n==="Circuito"?Infinity:tamGrupo(n);
+const fimGrupo=(exs,i)=>{while(i+1<exs.length&&ligado(exs,i+1))i++;return i};
+/* tira o exercício do lugar sem deixar ligação solta em quem fica */
+const tirarEx=(exs,i)=>{if(i+1<exs.length&&ligado(exs,i+1)&&!ligado(exs,i))delete exs[i+1].j;const e=exs.splice(i,1)[0];delete e.j;return e};
+/* dentro do conjunto troca a ordem; fora dele, passa pelo conjunto vizinho inteiro, sem separar */
+function moverEx(exs,i,passo){const k=i+passo;if(k<0||k>=exs.length)return false;
+if(ligado(exs,Math.max(i,k))){const a=exs[i],b=exs[k],ja=a.j,jb=b.j,poe=(e,v)=>{if(v)e.j=true;else delete e.j};exs[i]=b;exs[k]=a;poe(b,ja);poe(a,jb);return true}
+const p=posGrupo(exs,k),n=p?p[1]:1;exs.splice(i+passo*n,0,tirarEx(exs,i));return true}
+function aplicarMetodo(exs,i,nome){const e=exs[i],p=posGrupo(exs,i);
+if(p&&e.m===nome&&(p[0]>1||p[1]>=tamGrupo(nome)))return 0;
+for(let k=fimGrupo(exs,i);k>i;k--)semMetodo(exs[k]);
+semMetodo(e);if(!nome||nome==="Padrão")return 0;e.m=nome;const n=tamGrupo(nome);if(!n)return 0;let k=1;
+/* conjunto maior que o mínimo continua inteiro ao trocar por outro método sem limite */
+const alvo=limiteGrupo(nome)===Infinity&&p&&p[0]===1?Math.max(n,p[1]):n;
+for(;k<alvo&&exs[i+k]&&(!exs[i+k].m||(exs[i+k].m===nome&&!posGrupo(exs,i+k)));k++){exs[i+k].m=nome;exs[i+k].j=true}
+return Math.max(0,n-k)}
+function explicarMetodo(nome){const m=metodo(nome||"Padrão");modal(nome||"Padrão",h("p",{},m?m[1]:"Sem explicação cadastrada."),m&&m[2]?h("div",{class:"hint"},"Exercícios ligados: faça um depois do outro."):null,h("div",{class:"row"},h("button",{type:"button",onclick:fecharModal},"Fechar")))}
+function escolherMetodo(exs,i){const sem=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),lista=h("div",{class:"exop"});
+const busca=h("input",{type:"text",placeholder:"Buscar método","aria-label":"Buscar método",autocomplete:"off"});
+const usar=n=>{fecharModal();const falta=aplicarMetodo(exs,i,n);save();render();if(falta)alert(n+": falta(m) "+falta+" exercício(s). "+(fimGrupo(exs,i)===exs.length-1?"O próximo que você adicionar já entra ligado.":"Ligue com a caixa “Junto com o de cima” no exercício seguinte, depois de tirar o método dele."))};
+const mostra=()=>{lista.textContent="";const t=sem(busca.value.trim()),itens=METODOS.filter(m=>sem(m[0]).includes(t));
+if(!itens.length)lista.append(h("div",{class:"hint"},"Nenhum método encontrado."));
+itens.forEach(m=>lista.append(h("button",{type:"button",onclick:()=>usar(m[0])},h("b",{},m[0]),h("small",{},m[1]))))};
+busca.oninput=mostra;mostra();
+modal("Método de treino",h("div",{class:"row"},h("button",{type:"button",onclick:fecharModal},"Fechar")),busca,lista)}
+function campoMetodo(exs,i){const e=exs[i],ant=i>0?exs[i-1]:null,rot=rotuloMetodo(exs,i);
+const cabe=()=>{const p=posGrupo(exs,i-1),q=e.m?posGrupo(exs,i):null;return(p?p[1]:1)+(q?q[1]:1)<=limiteGrupo(ant.m)};
+const caixa=ant&&tamGrupo(ant.m)&&(!e.m||e.m===ant.m)&&(ligado(exs,i)||cabe())?h("input",{type:"checkbox","aria-label":"Junto com o de cima"}):null;
+if(caixa){caixa.checked=ligado(exs,i);caixa.onchange=()=>{if(caixa.checked){e.m=ant.m;e.j=true}else{if(i+1<exs.length&&ligado(exs,i+1))delete exs[i+1].j;semMetodo(e)}save();render()}}
+return[h("div",{class:"metodo noprint"},h("button",{type:"button",class:e.m?"com":"",onclick:()=>escolherMetodo(exs,i)},"Método: "+(rot||"Padrão")),h("button",{type:"button",class:"q","aria-label":"O que é este método",onclick:()=>explicarMetodo(e.m)},"?")),
+caixa?h("label",{class:"junto-de noprint"},caixa," Junto com o de cima"):null,
+rot?h("span",{class:"pronly"},rot):null]}
 function escolherEx(ex,g,n){const sg=h("select",{"aria-label":"Mostrar grupo"},h("option",{value:""},"Todos os grupos"),GR.map(x=>h("option",{value:x},x)));sg.value=GR.includes(ex.g)?ex.g:"";
 const busca=h("input",{type:"text",placeholder:"Buscar pelo nome","aria-label":"Buscar exercício",autocomplete:"off"}),lista=h("div",{class:"exop"});
 const sem=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -502,10 +547,10 @@ function moveProx(di,passo){const a=atual();if(di<a.prox)a.prox=Math.max(0,a.pro
 function letra(){let c=65;while(D.days.some(d=>new RegExp("^treino "+String.fromCharCode(c)+"(?![\\p{L}\\p{N}_])","iu").test(d.nome.trim())))c++;return String.fromCharCode(c)}
 const ALTURA=240; /* mm úteis por folha A4, com folga para as margens do iPhone */
 function linhas(t,cab){return String(t||"").split("\n").reduce((tot,par)=>{let n=1,u=0;par.split(/\s+/).forEach(w=>{let l=w.length;if(u&&u+1+l>cab){n++;u=0}u+=(u?1:0)+l;while(u>cab){n++;u-=cab}});return tot+n},0)}
-const altLinha=e=>4+4.7*Math.max(linhas(e.g,10),linhas(e.n,19),linhas(e.s,6),linhas(e.r,9),linhas(e.c,9),linhas(e.d,9),linhas(e.o,19));
+const altLinha=e=>4+4.7*Math.max(linhas(e.g,10),linhas(e.n,19)+(e.m?linhas((e.m+" 1/2").replace(/-/g,"- "),19):0),linhas(e.s,6),linhas(e.r,9),linhas(e.c,9),linhas(e.d,9),linhas(e.o,19));
 function dividir(exs,topo){const partes=[[]];let u=topo;
-exs.forEach((e,i)=>{const a=altLinha(e);if((partes.at(-1).length||(partes.length===1&&topo>45))&&u+a>ALTURA){partes.push([]);u=45}partes.at(-1).push(i);u+=a});
-const fim=partes.at(-1);if(u+22>ALTURA&&fim.length>1)partes.push([fim.pop()]);
+exs.forEach((e,i)=>{const a=altLinha(e),g=posGrupo(exs,i);let b=g&&g[0]===1?exs.slice(i,i+g[1]).reduce((t,x)=>t+altLinha(x),0):a;if(b>ALTURA-45)b=a;if((partes.at(-1).length||(partes.length===1&&topo>45))&&u+b>ALTURA){partes.push([]);u=45}partes.at(-1).push(i);u+=a});
+const fim=partes.at(-1),g=posGrupo(exs,exs.length-1),n=g&&g[1]<fim.length?g[1]:1;if(u+22>ALTURA&&fim.length>1)partes.push(fim.splice(-n));
 return partes}
 function paginar(){const ob=document.querySelector(".fields .wide");if(ob){const n=linhas(D.obs,95);ob.classList.toggle("col2",n>24&&n<=48);ob.classList.toggle("col3",n>48)}
 document.querySelectorAll(".cont").forEach(e=>e.remove());document.querySelectorAll(".fora").forEach(e=>e.classList.remove("fora"));
@@ -537,8 +582,8 @@ const estado=h("div",{class:"hint",role:"status"}),compartilhar=h("button",{type
 const podeEnviar=()=>{try{return !!navigator.canShare&&navigator.canShare({files:[new File(["x"],"a.pdf",{type:"application/pdf"})]})}catch(e){return false}};
 const temShare=podeEnviar();
 const gerar=async()=>{const n=++vez;arquivo=null;compartilhar.disabled=baixar.disabled=true;estado.textContent="Preparando o PDF...";
-try{localStorage.setItem(KEYPDF,JSON.stringify(op))}catch(e){}
-try{const ficha=clean(D),t=ficha.theme;t.bandt=legivel(t.band,t.bandt);t.tht=legivel(t.th,t.tht);const r=await F.gerar(ficha,op);if(n!==vez)return;arquivo=new File([r.blob],nome,{type:"application/pdf"});
+try{localStorage.setItem(KEYPDF,JSON.stringify({...op,metodos:undefined}))}catch(e){}
+try{const ficha=clean(D);op.metodos=Object.fromEntries(METODOS.map(m=>[m[0],m[1]]));ficha.days.forEach(d=>d.exs.forEach((e,i)=>{e.rot=rotuloMetodo(d.exs,i);e.lig=!!posGrupo(d.exs,i);e.cab=e.lig&&!ligado(d.exs,i)}));const t=ficha.theme;t.bandt=legivel(t.band,t.bandt);t.tht=legivel(t.th,t.tht);const r=await F.gerar(ficha,op);if(n!==vez)return;arquivo=new File([r.blob],nome,{type:"application/pdf"});
 estado.textContent="PDF pronto: "+r.paginas+(r.paginas===1?" folha.":" folhas.");compartilhar.disabled=baixar.disabled=false}
 catch(e){if(n===vez)estado.textContent="Não consegui gerar o PDF. Use “Imprimir”."}};
 compartilhar.onclick=async()=>{if(!arquivo)return;try{await navigator.share({files:[arquivo]})}catch(e){/* InvalidState: segundo toque com a folha de envio já aberta */if(e&&!["AbortError","InvalidStateError"].includes(e.name))estado.textContent="Não consegui compartilhar. Toque em “Baixar PDF” e anexe no WhatsApp."}};
@@ -738,7 +783,7 @@ a.pagamentos.length?[h("label",{style:"margin-top:12px"},"Pagamentos"),a.pagamen
 a.presencas.length?[h("label",{style:"margin-top:12px"},"Presenças: "+a.presencas.filter(r=>r.status==="veio").length+" · Faltas: "+a.presencas.filter(r=>r.status==="faltou").length),a.presencas.slice(0,12).map(r=>linha(dmy(r.data)+" · "+(r.status==="veio"?"Veio":"Faltou")+" · "+r.treino))]:null)}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)return;saudacao();if(lido()!==ultimo)recarregar();if(diaVisto!==hoje()){if(diaVisto.slice(0,7)!==hoje().slice(0,7))mesPainel="";diaVisto=hoje();render()}});
 /* ---------- sincronização entre aparelhos ---------- */
-const ESQUEMA=1;
+const ESQUEMA=2;
 const gravaEst=e=>localStorage.setItem(KEYN,JSON.stringify(e));
 /* durante a sincronização: quem tocou em Sair no meio do envio continua fora */
 const guardaEst=e=>{if(est())gravaEst(e)};
@@ -902,15 +947,15 @@ const rows=d.exs.map((ex,i)=>{
 const g=sel(ex,"g"),n=inp(ex,"n",{type:"text",list:"exlist",placeholder:"Exercício","aria-label":"Exercício"}),s=inp(ex,"s",{type:"text",placeholder:"3","aria-label":"Séries"}),r=inp(ex,"r",{type:"text",placeholder:"10–12","aria-label":"Repetições"}),c=inp(ex,"c",{type:"text",list:"cargalist",placeholder:"kg","aria-label":"Carga"}),dd=inp(ex,"d",{type:"text",placeholder:"60 s","aria-label":"Descanso"}),o=inp(ex,"o",{type:"text",list:"obslist",placeholder:"Observações","aria-label":"Observações"});
 if(ex===newEx){n[0].setAttribute("data-new","1");newEx=null}
 n[0].onchange=()=>{const gg=exg(ex.n);if(gg&&ex.g!==gg){ex.g=gg;g[0].value=gg;g[1].textContent=gg;save()}};
-const mv=k=>{const j=i+k;if(j<0||j>=d.exs.length)return;[d.exs[i],d.exs[j]]=[d.exs[j],d.exs[i]];save();render()};
-return h("tr",{},h("td",{class:"n"},i+1),h("td",{},g),h("td",{style:"min-width:200px"},h("div",{class:"exc"},n,h("button",{type:"button",class:"exb noprint","aria-label":"Ver lista de exercícios",onclick:()=>escolherEx(ex,g,n)},"▾"))),h("td",{style:"width:58px"},s),h("td",{style:"width:84px"},r),h("td",{style:"width:72px"},c),h("td",{style:"width:84px"},dd),h("td",{style:"min-width:140px"},o),
-h("td",{class:"ctl noprint"},h("button",{onclick:()=>mv(-1),"aria-label":"Subir"},"↑")," ",h("button",{onclick:()=>mv(1),"aria-label":"Descer"},"↓")," ",(b=>(b.setAttribute("aria-label","Remover"),b))(armBtn("✕",()=>{d.exs.splice(i,1);save();render()},"","✕?"))))});
+const mv=k=>{if(moverEx(d.exs,i,k)){save();render()}};
+return h("tr",{class:posGrupo(d.exs,i)?"grupo-ex":""},h("td",{class:"n"},i+1),h("td",{},g),h("td",{style:"min-width:200px"},h("div",{class:"exc"},n,h("button",{type:"button",class:"exb noprint","aria-label":"Ver lista de exercícios",onclick:()=>escolherEx(ex,g,n)},"▾")),campoMetodo(d.exs,i)),h("td",{style:"width:58px"},s),h("td",{style:"width:84px"},r),h("td",{style:"width:72px"},c),h("td",{style:"width:84px"},dd),h("td",{style:"min-width:140px"},o),
+h("td",{class:"ctl noprint"},h("button",{onclick:()=>mv(-1),"aria-label":"Subir"},"↑")," ",h("button",{onclick:()=>mv(1),"aria-label":"Descer"},"↓")," ",(b=>(b.setAttribute("aria-label","Remover"),b))(armBtn("✕",()=>{tirarEx(d.exs,i);save();render()},"","✕?"))))});
 const head=h("tr",{},["Nº","Grupo","Exercício","Séries","Reps","Carga","Descanso","Observações"].map(t=>h("th",{},t)),h("th",{class:"noprint"},""));
 const tbl=d.exs.length?h("div",{class:"tw"},h("table",{},h("thead",{},head),h("tbody",{},rows))):h("div",{class:"empty noprint"},"Nenhum exercício ainda. Toque em “＋ Adicionar exercício”.");
 sh.append(h("div",{class:"day"+(di===D.days.length-1?" last":"")},
 h("div",{class:"pronly phead"+(di?"":" first")},mini(D.logo,"Logo do personal"),h("div",{class:"who"},h("b",{},"Cliente: "),h("span",{class:"pnc"})," · ",h("b",{},"Personal: "),h("span",{class:"pnp"})," · ",h("b",{},"Início: "),h("span",{class:"pnd"})),mini(D.logo2,"Logo da academia")),
 h("div",{class:"dayh"},nm,h("button",{class:"noprint",onclick:()=>{if(D.days.length>=12){alert("Limite de 12 treinos.");return}moveProx(di,1);D.days.splice(di+1,0,{nome:"Treino "+letra()+d.nome.replace(/^treino [a-z](?![\p{L}\p{N}_])/iu,"").replace(/^treino (?=\p{L}{2})/iu,"").replace(/^(?!\s|$)/," · "),exs:copia(d.exs)});save();render()}},"Duplicar"),D.days.length>1?armBtn("Excluir treino",()=>{moveProx(di,-1);D.days.splice(di,1);if(atual().prox>=D.days.length)atual().prox=0;save();render()},"noprint"):null),tbl,
-h("button",{class:"add noprint",onclick:()=>{if(d.exs.length>=40){msg("Limite de 40 exercícios por treino.");alert("Limite de 40 exercícios por treino.");return}newEx={g:"",n:"",s:"",r:"",c:"",d:"",o:""};d.exs.push(newEx);save();render();const t=document.querySelector("[data-new]");if(t)t.focus()}},"＋ Adicionar exercício"),
+h("button",{class:"add noprint",onclick:()=>{if(d.exs.length>=40){msg("Limite de 40 exercícios por treino.");alert("Limite de 40 exercícios por treino.");return}newEx={g:"",n:"",s:"",r:"",c:"",d:"",o:""};{const u=d.exs[d.exs.length-1],p=u&&posGrupo(d.exs,d.exs.length-1),tem=p?p[1]:1;if(u&&tamGrupo(u.m)>tem){newEx.m=u.m;newEx.j=true}}d.exs.push(newEx);save();render();const t=document.querySelector("[data-new]");if(t)t.focus()}},"＋ Adicionar exercício"),
 h("div",{class:"sign pronly"},h("div",{},"Assinatura do personal"),h("div",{},"Assinatura do cliente"))))});
 sh.append(h("div",{class:"noprint",style:"padding:0 16px 8px"},h("button",{onclick:()=>{if(D.days.length>=12){alert("Limite de 12 treinos.");return}D.days.push({nome:"Treino "+letra(),exs:[]});save();render()}},"＋ Novo treino")),
 h("div",{class:"foot noprint"},(NUVEM.banco&&est()?"Sincronização ligada: faça backup mesmo assim.":"Os dados ficam apenas neste aparelho: faça backup com frequência.")+" Para o cliente, use “Exportar PDF”."));
