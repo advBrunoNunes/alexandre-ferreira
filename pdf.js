@@ -5,21 +5,32 @@
 const NORMAL="278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584".split(",").map(Number);
 const NEGRITO="278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584".split(",").map(Number);
 /* caracteres do Windows-1252 que ficam fora do Latin-1 */
-const EXTRA={"€":128,"‚":130,"„":132,"…":133,"‘":145,"’":146,"“":147,"”":148,"•":149,"–":150,"—":151};
-const limpar=t=>Array.from(String(t==null?"":t).normalize("NFC")).map(c=>{const n=c.codePointAt(0);
-  if(n===10)return c;if(n===9)return " ";if((n>=32&&n<127)||(n>=160&&n<256)||EXTRA[c])return c;
-  return {"→":"->","≥":">=","≤":"<=","✓":"x","×":"x"}[c]||""}).join("");
-const largura=(t,tam,neg)=>{const tab=neg?NEGRITO:NORMAL;let s=0;for(const c of t){const b=c.normalize("NFD").charCodeAt(0);s+=b>=32&&b<127?tab[b-32]:c==="—"?1000:556}return s*tam/1000};
+const EXTRA={"€":128,"‚":130,"ƒ":131,"„":132,"…":133,"†":134,"‡":135,"‰":137,"Š":138,"‹":139,"Œ":140,"Ž":142,"‘":145,"’":146,"“":147,"”":148,"•":149,"–":150,"—":151,"™":153,"š":154,"›":155,"œ":156,"ž":158,"Ÿ":159};
+/* sinais sem letra no PDF: vira o equivalente escrito, para "10‑12" não sair como "1012" */
+const TROCA={"\u2010":"-","\u2011":"-","\u2212":"-","\u2015":"—","\u2044":"/","\u2215":"/","→":"->","➜":"->","➡":"->","←":"<-","⬅":"<-","↑":"(sobe)","↓":"(desce)","≥":">=","≤":"<=","≠":"diferente de","≈":"~","∞":"sem limite","′":"'","″":'"',"✓":"ok","✔":"ok","✅":"ok","☑":"ok","✗":"x","✘":"x","❌":"x","✖":"x","●":"•","▪":"•","◦":"•","►":"•","▶":"•"};
+const serve=c=>{const n=c.codePointAt(0);return n===10||(n>=32&&n<127)||(n>=160&&n<256&&n!==173)||!!EXTRA[c]};
+const letra=c=>serve(c)?c:TROCA[c]!==undefined?TROCA[c]:/\s/.test(c)?" ":Array.from(c.normalize("NFKD")).map(x=>serve(x)?x:TROCA[x]||"").join("");
+const limpar=t=>Array.from(String(t==null?"":t).normalize("NFC")).map(letra).join("");
+const LARGOS={"…":1000,"—":1000,"™":1000,"‰":1000,"Æ":1000,"Œ":1000,"œ":944,"æ":889,"¼":834,"½":834,"¾":834,"Ø":778,"©":737,"®":737,"ø":611,"ß":611,"¿":611,"×":584,"÷":584,"±":584,"¬":584,"“":500,"”":500,"„":500,"°":400,"ª":370,"º":365,"•":350,"·":333,"¹":333,"²":333,"³":333,"¡":333,"‹":333,"›":333,"‘":278,"’":278,"‚":278};
+const largura=(t,tam,neg)=>{const tab=neg?NEGRITO:NORMAL;let s=0;for(const c of t){const b=c.normalize("NFD").charCodeAt(0);s+=LARGOS[c]||(b>=32&&b<127?tab[b-32]:556)}return s*tam/1000};
+/* a palavra que não cabe quebra primeiro no hífen ou na barra ("DROP-SET"); só depois no meio */
 function quebrar(texto,max,tam,neg){const saida=[];
   for(const par of limpar(texto).split("\n")){let linha="";
     for(let p of par.split(/\s+/).filter(Boolean)){
       const junta=linha?linha+" "+p:p;
       if(largura(junta,tam,neg)<=max){linha=junta;continue}
       if(linha){saida.push(linha);linha=""}
-      while(largura(p,tam,neg)>max&&p.length>1){let i=p.length-1;while(i>1&&largura(p.slice(0,i),tam,neg)>max)i--;saida.push(p.slice(0,i));p=p.slice(i)}
+      while(largura(p,tam,neg)>max&&p.length>1){let i=p.length-1;while(i>1&&largura(p.slice(0,i),tam,neg)>max)i--;
+        for(let k=i;k>1;k--)if(/[-\/–]/.test(p[k-1])){i=k;break}
+        saida.push(p.slice(0,i));p=p.slice(i)}
       linha=p}
     saida.push(linha)}
   return saida}
+/* texto de uma célula: se uma palavra não cabe na coluna, diminui a letra dessa célula, até 70% */
+function celula(texto,max,tam,neg){
+  const maior=Math.max(0,...limpar(texto).replace(/[-\/–]/g,"$& ").split(/\s+/).map(p=>largura(p,tam,neg)));let corpo=tam;
+  if(maior>max){const c=Math.floor(tam*max/maior*100)/100;if(c>=Math.max(6.5,tam*0.7))corpo=c}
+  return{corpo,linhas:quebrar(texto,max,corpo,neg)}}
 const hexa=t=>{let s="";for(const c of t){const n=EXTRA[c]||c.charCodeAt(0);s+=(n<256?n:63).toString(16).padStart(2,"0")}return "<"+s+">"};
 const rgb=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(" ");
 const data=d=>d?d.split("-").reverse().join("/"):"";
@@ -64,10 +75,11 @@ async function gerar(F,op){
     escreve("Musculação",x,meio+14,9,false,E.titulo);
     y+=alt;traco(M,y+1,M+util,y+1,E.filete,2);y+=junto?10:16;
   }
+  const linhasCont=(()=>{const t="Cliente: "+(F.cliente||"")+"  ·  Personal: "+(F.personal||"")+(F.cref?" · CREF "+F.cref:"")+(F.inicio?"  ·  Início: "+data(F.inicio):"");
+    return quebrar(t,util,9,false)})();
   function continuacao(){
     novaPagina();
-    const t="Cliente: "+(F.cliente||"")+"  ·  Personal: "+(F.personal||"")+(F.cref?" · CREF "+F.cref:"")+(F.inicio?"  ·  Início: "+data(F.inicio):"");
-    for(const l of quebrar(t,util,9,false)){y+=11;escreve(l,M,y,9,false,E.tx)}
+    for(const l of linhasCont){y+=11;escreve(l,M,y,9,false,E.tx)}
     y+=4;traco(M,y,M+util,y,E.filete,1);y+=12;
   }
   const cabe=h=>y+h<=H-M;
@@ -92,7 +104,7 @@ async function gerar(F,op){
   const corpoTh=Math.min(tam-1.5,...cols.map(c=>(tam-1.5)*Math.min(1,(c.w-4)/largura(c.t,tam-1.5,true)))),altTh=corpoTh+10;
   function grade(yy,h){let x=M;for(const c of cols){traco(x,yy,x,yy+h,E.borda);x+=c.w}traco(x,yy,x,yy+h,E.borda);traco(M,yy,M+util,yy,E.borda);traco(M,yy+h,M+util,yy+h,E.borda)}
   function topoTabela(){ret(M,y,util,altTh,E.th);let x=M;for(const c of cols){escreve(c.t,x+3,y+altTh/2+corpoTh*0.35,+corpoTh.toFixed(2),true,E.tht);x+=c.w}grade(y,altTh);y+=altTh}
-  const altTitulo=junto?18:24;
+  const altTitulo=t=>quebrar(t,util,junto?11.5:14,true).length*(junto?14:18)+4;
   function titulo(t){for(const l of quebrar(t,util,junto?11.5:14,true)){y+=junto?14:18;escreve(l,M,y-4,junto?11.5:14,true,E.tx)}y+=4}
   const ALT_ASSINA=46;
   function assinaturas(){const w=(util-40)/2;y+=34;traco(M,y,M+w,y,E.tx);traco(M+util-w,y,M+util,y,E.tx);
@@ -100,18 +112,22 @@ async function gerar(F,op){
 
   cabecalho();campos();
   F.days.forEach((d,di)=>{
-    const linhas=d.exs.map((e,i)=>{const v={n:String(i+1),g:e.g,ex:e.n,s:e.s,r:e.r,c:e.c,d:e.d,o:e.o};
-      const cel=cols.map(c=>quebrar(v[c.k]||"",c.w-6,tam,false));return {cel,h:Math.max(...cel.map(x=>x.length))*entre+2*folga}});
+    /* linha mais alta que uma folha é dividida: nada pode passar da margem de baixo */
+    const nomeDia=d.nome||"",livre=H-2*M-(linhasCont.length*11+16)-altTitulo(nomeDia+" (continuação)")-altTh-(junto?0:ALT_ASSINA)-2*folga,cabem=Math.max(1,Math.floor(livre/entre));
+    const linhas=d.exs.flatMap((e,i)=>{const v={n:String(i+1),g:e.g,ex:e.n,s:e.s,r:e.r,c:e.c,d:e.d,o:e.o};
+      const cel=cols.map(c=>celula(v[c.k]||"",c.w-6,tam,c.k==="ex")),total=Math.max(...cel.map(x=>x.linhas.length)),partes=[];
+      for(let k=0;k<total;k+=cabem)partes.push({cel:cel.map(x=>({corpo:x.corpo,linhas:x.linhas.slice(k,k+cabem)})),h:Math.min(cabem,total-k)*entre+2*folga});
+      return partes});
     if(di&&!junto)continuacao();
-    const primeira=linhas.length?linhas[0].h+altTh:0,precisa=altTitulo+primeira+(!junto&&linhas.length<2?ALT_ASSINA:0);
+    const primeira=linhas.length?linhas[0].h+altTh:0,precisa=altTitulo(nomeDia)+primeira+(!junto&&linhas.length<2?ALT_ASSINA:0);
     if(!cabe(precisa))continuacao();
-    titulo(d.nome||"");
+    titulo(nomeDia);
     if(linhas.length)topoTabela();
     linhas.forEach((l,i)=>{
       const extra=!junto&&i===linhas.length-1?ALT_ASSINA:0;
-      if(!cabe(l.h+extra)){continuacao();titulo((d.nome||"")+" (continuação)");topoTabela()}
+      if(!cabe(l.h+extra)){continuacao();titulo(nomeDia+" (continuação)");topoTabela()}
       ret(M,y,util,l.h,i%2?E.zebra:E.linha);
-      let x=M;l.cel.forEach((c,k)=>{c.forEach((t,j)=>escreve(t,x+3,y+folga+tam*0.95+j*entre,tam,cols[k].k==="ex",E.rt));x+=cols[k].w});
+      let x=M;l.cel.forEach((c,k)=>{c.linhas.forEach((t,j)=>escreve(t,x+3,y+folga+tam*0.95+j*entre,c.corpo,cols[k].k==="ex",E.rt));x+=cols[k].w});
       grade(y,l.h);y+=l.h;
     });
     if(junto)y+=10;else{if(!cabe(ALT_ASSINA))continuacao();assinaturas()}
