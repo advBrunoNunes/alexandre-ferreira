@@ -79,7 +79,7 @@ a.zap{font-weight:600;font-size:14px;padding:9px 14px;border-radius:8px;border:1
 #modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.6);align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}
 #modal .caixa{background:#fff;color:#111827;border-radius:12px;padding:16px;width:100%;max-width:360px}
 #modal h2{margin:0 0 8px;font-size:18px}
-#modal input[type=password],#modal input[type=text]{width:100%;box-sizing:border-box;font-size:16px;padding:8px;border:1px solid #9ca3af;border-radius:8px;background:#fff;color:#111827}
+#modal input[type=email],#modal input[type=password],#modal input[type=text]{width:100%;box-sizing:border-box;font-size:16px;padding:8px;border:1px solid #9ca3af;border-radius:8px;background:#fff;color:#111827}
 #modal label{display:block;margin-top:10px}
 #modal label.mostrar{display:flex;gap:6px;align-items:center}
 #modal .erro{margin-top:8px}
@@ -188,8 +188,11 @@ if(x.theme&&typeof x.theme==="object")Object.keys(TH0).forEach(k=>{if(typeof x.t
 if(Array.isArray(x.days)&&x.days.length)b.days=x.days.slice(0,12).map(d=>({nome:S(d&&d.nome),exs:(Array.isArray(d&&d.exs)?d.exs:[]).slice(0,40).map(e=>({g:GR.includes(e&&e.g)?e.g:"",n:S(e&&e.n),s:S(e&&e.s),r:S(e&&e.r),c:S(e&&e.c),d:S(e&&e.d),o:S(e&&e.o)}))}));
 return b}
 /* sincronização: preencher com os dois valores públicos do projeto Firebase; vazios, o recurso não aparece */
-const NUVEM={chave:"",banco:"",login:"https://identitytoolkit.googleapis.com/v1",renova:"https://securetoken.googleapis.com/v1"};
+const NUVEM={chave:"AIzaSyAwqHkvEg7FmDTB2jANH40y2NUXt9ZVWMI",banco:"https://servidor-app-personal-default-rtdb.firebaseio.com",login:"https://identitytoolkit.googleapis.com/v1",renova:"https://securetoken.googleapis.com/v1"};
 var tSync=0,syncFila=Promise.resolve(),sessao=null,nuvemTexto="",conflitoAdiado=false;
+/* usados já na primeira gravação, antes do resto da sincronização */
+const KEYN="ficha_nuvem";
+const est=()=>{try{return JSON.parse(localStorage.getItem(KEYN))}catch(e){return null}};
 const KEYDB="ficha_treino_db_v3",KEYANT="ficha_treino_db_v2";
 const ser=o=>JSON.stringify(o).replace(/[^\x00-\xff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
 /* passa os dados da versão anterior para a chave nova uma única vez; uma aba antiga não alcança a nova */
@@ -351,33 +354,36 @@ const temCopia=()=>{try{return!!localStorage.getItem(KEYDB+"_antes")}catch(e){re
 const KEYMZ="ficha_meu_zap";
 const soZap=t=>{const cru=String(t).trim();let n=cru.replace(/\D/g,"");if(!cru.startsWith("+")){n=n.replace(/^0+/,"");if(n.length===10||n.length===11)n="55"+n}return n};
 function linkAnamnese(){const num=h("input",{type:"text",inputmode:"tel","aria-label":"Seu WhatsApp",placeholder:"(11) 91234-5678",value:localStorage.getItem(KEYMZ)||""}),saida=h("div",{});
+const conta=NUVEM.banco?est():null;let direto="",aviso_=NUVEM.banco&&!conta?"Para receber as respostas direto no app, ligue a Sincronização. Por enquanto, elas chegam pelo WhatsApp.":"",preparando=!!conta;
 const gera=()=>{const n=soZap(num.value);saida.textContent="";if(n.length<10){saida.append(h("div",{class:"hint"},"Digite o seu WhatsApp com DDD para criar o link."));return}
 try{localStorage.setItem(KEYMZ,num.value.trim())}catch(e){}
-const url=new URL("anamnese.html",location.href.split("#")[0]).href+"#w="+n,campo=h("input",{type:"text",readonly:"","aria-label":"Link da anamnese",value:url});
-saida.append(campo,h("div",{class:"row"},h("button",{type:"button",class:"pri",onclick:()=>{const ok=()=>msg("Link copiado."),manual=()=>{campo.focus();campo.select();alert("Selecione o link e copie.")};navigator.clipboard?navigator.clipboard.writeText(url).then(()=>{ok();alert("Link copiado.")},manual):manual()}},"Copiar link"),
+if(preparando){saida.append(h("div",{class:"hint"},"Preparando o link..."));return}
+const url=new URL("anamnese.html",location.href.split("#")[0]).href+"#w="+n+direto,campo=h("input",{type:"text",readonly:"","aria-label":"Link da anamnese",value:url});
+saida.append(h("div",{class:"hint"},direto?"As respostas chegam direto no app, em “Hoje”. O WhatsApp fica de reserva.":aviso_),campo,h("div",{class:"row"},h("button",{type:"button",class:"pri",onclick:()=>{const manual=()=>{campo.focus();campo.select();alert("Selecione o link e copie.")};navigator.clipboard?navigator.clipboard.writeText(url).then(()=>alert("Link copiado."),manual):manual()}},"Copiar link"),
 h("a",{class:"zap",target:"_blank",rel:"noopener",href:"https://wa.me/?text="+encodeURIComponent("Antes do primeiro treino, responda este questionário: "+url)},"Enviar pelo WhatsApp")))};
 num.oninput=gera;gera();
-modal("Link da anamnese",h("div",{class:"hint"},"O aluno preenche no celular dele e manda as respostas para o número abaixo."),h("label",{},"Seu WhatsApp, com DDD"),num,saida,h("div",{class:"row"},h("button",{type:"button",onclick:fecharModal},"Fechar")))}
+if(conta)(async()=>{try{const k=await cofre("ler");if(!k)throw 0;const c=await chaveCaixa(conta,k);direto="&u="+encodeURIComponent(conta.uid)+"&k="+urlsafe(c.pub)}catch(x){aviso_="Não consegui preparar o envio direto. Este link manda pelo WhatsApp. Feche e tente de novo com internet."}preparando=false;gera()})();
+modal("Link da anamnese",h("div",{class:"hint"},"O aluno preenche no celular dele. Informe o seu WhatsApp para as respostas."),h("label",{},"Seu WhatsApp, com DDD"),num,saida,h("div",{class:"row"},h("button",{type:"button",onclick:fecharModal},"Fechar")))}
 function lerAnamnese(t){const c=r=>{const m=t.match(new RegExp("^(?:\\[[^\\]\\n]*\\][^:\\n]*: )?"+r+":[ \\t]*(.*)$","m"));return m?m[1].trim():""};
 const iso=d=>{const m=d.match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?m[3]+"-"+m[2]+"-"+m[1]:""};
 const x={nome:c("Nome").slice(0,80),nasc:c("Nascimento"),zap:c("WhatsApp").slice(0,30),prof:c("Profissão"),peso:lerValor(c("Peso")),altura:emCm(lerValor(c("Altura"))),
 parq:c("PAR-Q").split(",").map(v=>/^\s*sim/i.test(v)?"s":/^\s*n[aã]o/i.test(v)?"n":""),lesoes:c("Lesões e dores"),cirurgias:c("Cirurgias"),doencas:c("Doenças"),remedios:c("Remédios"),objetivo:c("Objetivo"),exp:c("Experiência"),disp:c("Disponibilidade"),foco:c("Foco"),contato:c("Contato de emergência"),mais:c("Observações"),aceite:/^sim/i.test(c("Autorização"))?iso(c("Autorização")):""};
 return x.nome&&x.parq.length===PARQ.length&&x.aceite?x:null}
-function guardarAnamnese(x){save();const z=soZap(x.zap),nm=x.nome.toLowerCase();
+function guardarAnamnese(x,feito){save();const z=soZap(x.zap),nm=x.nome.toLowerCase();
 const nota=o=>(z&&soZap(o.zap)===z?1:0)+(o.ficha.cliente.trim().toLowerCase()===nm?1:0);
 const iguais=DB.alunos.filter(o=>nota(o)).sort((p,q)=>nota(q)-nota(p));
-if(!iguais.length){aplicarAnamnese(x);return}
-const usar=id=>{fecharModal();aplicarAnamnese(x,id)};
+if(!iguais.length){aplicarAnamnese(x,undefined,feito);return}
+const usar=id=>{fecharModal();aplicarAnamnese(x,id,feito)};
 modal("Aluno já cadastrado?",h("div",{class:"hint"},"Há cadastro com o mesmo nome ou WhatsApp de "+x.nome+". Atualizar substitui o PAR-Q e os dados de saúde respondidos."),
 h("div",{class:"exop"},iguais.map(o=>h("button",{type:"button",onclick:()=>usar(o.id)},"Atualizar "+nomeDe(o)+(o.zap?" · "+o.zap:""))),h("button",{type:"button",class:"pri",onclick:()=>usar()},"Criar novo aluno"),h("button",{type:"button",onclick:fecharModal},"Cancelar")))}
-function aplicarAnamnese(x,id){save();let a=id&&DB.alunos.find(o=>o.id===id);
+function aplicarAnamnese(x,id,feito){save();let a=id&&DB.alunos.find(o=>o.id===id);
 if(!a){a=DB.alunos.find(emBranco);if(!a){a=novoAluno({...fichaDe(null),academia:D.academia||ACADEMIA_PADRAO});DB.alunos.push(a)}a.ficha.cliente=x.nome}
 if(x.zap)a.zap=x.zap;if(x.objetivo&&!a.ficha.objetivo)a.ficha.objetivo=x.objetivo;
 x.parq.forEach((v,i)=>{if(v)a.saude.parq[i]=v});["lesoes","cirurgias","doencas","remedios","contato"].forEach(k=>{if(x[k])a.saude[k]=x[k]});
 a.saude.anamnese=[["Objetivo",x.objetivo],["Nascimento",x.nasc],["Altura (cm)",x.peso?"":x.altura||""],["Profissão",x.prof],["Experiência",x.exp],["Disponibilidade",x.disp],["Foco",x.foco],["Observações",x.mais]].filter(p=>p[1]).map(p=>p[0]+": "+p[1]).join("\n").slice(0,1500);
 a.saude.autorizadoEm=x.aceite;
 if(x.peso&&!a.avaliacoes.some(v=>v.data===x.aceite))a.avaliacoes.push({id:uid(),data:x.aceite,...Object.fromEntries(MEDIDAS.map(([k])=>[k,0])),peso:x.peso,altura:x.altura});
-DB.ativo=a.id;abertos.saude=true;if(tudo())msg("Anamnese de "+x.nome+" importada. Confira a ficha de saúde.")}
+DB.ativo=a.id;abertos.saude=true;if(tudo()){msg("Anamnese de "+x.nome+" importada. Confira a ficha de saúde.");if(feito)feito()}}
 function importarAnamnese(){const t=h("textarea",{rows:9,"aria-label":"Resposta do aluno",placeholder:"Cole aqui a mensagem que o aluno mandou"}),erro=h("div",{class:"erro",role:"alert"});erro.style.display="none";
 modal("Importar anamnese",h("div",{class:"hint"},"No WhatsApp, segure a mensagem do aluno, toque em Copiar e cole abaixo."),t,erro,h("div",{class:"row"},h("button",{type:"button",class:"pri",onclick:()=>{const x=lerAnamnese(t.value.replace(/\r/g,""));
 if(!x){erro.textContent="Não reconheci a anamnese. Copie a mensagem inteira.";erro.style.display="block";return}
@@ -637,8 +643,7 @@ a.pagamentos.length?[h("label",{style:"margin-top:12px"},"Pagamentos"),a.pagamen
 a.presencas.length?[h("label",{style:"margin-top:12px"},"Presenças: "+a.presencas.filter(r=>r.status==="veio").length+" · Faltas: "+a.presencas.filter(r=>r.status==="faltou").length),a.presencas.slice(0,12).map(r=>linha(dmy(r.data)+" · "+(r.status==="veio"?"Veio":"Faltou")+" · "+r.treino))]:null)}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)return;if(lido()!==ultimo)recarregar();if(diaVisto!==hoje()){if(diaVisto.slice(0,7)!==hoje().slice(0,7))mesPainel="";diaVisto=hoje();render()}});
 /* ---------- sincronização entre aparelhos ---------- */
-const ESQUEMA=1,KEYN="ficha_nuvem";
-const est=()=>{try{return JSON.parse(localStorage.getItem(KEYN))}catch(e){return null}};
+const ESQUEMA=1;
 const gravaEst=e=>localStorage.setItem(KEYN,JSON.stringify(e));
 function cofre(modo,valor){return new Promise((ok,no)=>{const a=indexedDB.open("ficha_nuvem",1);a.onupgradeneeded=()=>a.result.createObjectStore("k");a.onerror=()=>no(a.error);
 a.onsuccess=()=>{const t=a.result.transaction("k",modo==="ler"?"readonly":"readwrite"),st=t.objectStore("k"),r=modo==="ler"?st.get("c"):modo==="gravar"?st.put(valor,"c"):st.delete("c");
@@ -657,7 +662,7 @@ async function token(e,forcar){if(!forcar&&sessao&&sessao.uid===e.uid&&sessao.ex
 const r=await fetch(NUVEM.renova+"/token?key="+NUVEM.chave,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(e.refresh)});
 if(!r.ok)throw r.status<500?{entrar:true}:new Error("rede");const j=await r.json();sessao={uid:e.uid,id:j.id_token,exp:Date.now()+(+j.expires_in||3600)*1000};
 const a=est();if(a&&j.refresh_token){a.refresh=e.refresh=j.refresh_token;gravaEst(a)}return sessao.id}
-async function acesso(e,opt,sub=""){const url=async f=>NUVEM.banco.replace(/\/$/,"")+"/usuarios/"+e.uid+sub+".json?auth="+await token(e,f)+(opt?"&print=silent":"");
+async function acesso(e,opt,sub="",raiz="usuarios",extra=""){const url=async f=>NUVEM.banco.replace(/\/$/,"")+"/"+raiz+"/"+e.uid+sub+".json?auth="+await token(e,f)+(opt?"&print=silent":"")+extra;
 let r=await fetch(await url(false),{cache:"no-store",...opt});if(r.status===401||r.status===403)r=await fetch(await url(true),{cache:"no-store",...opt});return r}
 async function lerNuvem(e,sub){const r=await acesso(e,undefined,sub);if(!r.ok)throw r.status===401||r.status===403?{regras:true}:new Error("rede");return r.json()}
 async function abrirNuvem(n,k){const d=await crypto.subtle.decrypt({name:"AES-GCM",iv:deb64(n.iv)},k,deb64(n.dados));return cleanDB(JSON.parse(new TextDecoder().decode(d)))}
@@ -666,12 +671,14 @@ if(dados.length>9e6)throw{grande:true};const op=uid();e.pend={op,h};gravaEst(e);
 const r=await acesso(e,{method:"PUT",body:JSON.stringify({rev,op,esquema:ESQUEMA,quando:new Date().toISOString(),aparelho:/iPhone|iPad|Android/.test(navigator.userAgent)?"celular":"computador",iter:e.iter,sal:e.sal,iv:b64(iv),dados})});
 if(r.status===401||r.status===403)return false;if(!r.ok)throw new Error("rede");e.rev=rev;e.base=h;delete e.pend;gravaEst(e);return true}
 const digitando=()=>{const a=document.activeElement;return document.getElementById("modal").style.display==="flex"||!!a&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT"&&!["checkbox","button","file","range"].includes(a.type))};
-const emDia=()=>{conflitoAdiado=false;statusNuvem("Sincronizado às "+new Date().toTimeString().slice(0,5))};
+const emDia=(ids=[])=>{const m=marcas();let mudou_=false;for(const id of ids)if(m[id]===1){m[id]=2;mudou_=true}if(mudou_)marcar_cx(m);conflitoAdiado=false;statusNuvem("Sincronizado às "+new Date().toTimeString().slice(0,5))};
 /* troca os dados do aparelho pelos da nuvem; devolve false se algo mudou no meio do caminho */
 async function aplicar(r,e,rev,antes){if(await impressao(conteudo(DB))!==antes||lido()!==ultimo)return false;
 const velho=DB;DB=cleanDB({...r,ativo:velho.ativo,backupEm:velho.backupEm,extras:velho.extras});montaD();
 if(!persist()){DB=velho;montaD();render();statusNuvem("Não consegui gravar neste aparelho o que veio da nuvem.");return true}
-e.rev=rev;e.base=await impressao(conteudo(DB));delete e.pend;gravaEst(e);render();msg("Dados atualizados com o que veio da nuvem.");emDia();return true}
+e.rev=rev;e.base=await impressao(conteudo(DB));delete e.pend;
+/* os dados vieram da nuvem: o que foi importado aqui e não subiu volta para a caixa */
+{const m=marcas();for(const id in m)if(m[id]===1)delete m[id];marcar_cx(m)}gravaEst(e);render();msg("Dados atualizados com o que veio da nuvem.");emDia();return true}
 function guardarOutra(texto){try{localStorage.setItem(KEYDB+"_antes",texto);return true}catch(x){return confirm("Não há espaço para guardar uma cópia da outra versão. Continuar mesmo assim?")}}
 function perguntarConflito(n,r){const fim=esc=>{fecharModal();if(esc)sincronizar({escolha:esc,rev:n.rev});else{conflitoAdiado=true;statusNuvem("Há um conflito. Toque em “Sincronizar agora”.")}};
 modal("Os dados estão diferentes",h("div",{class:"hint"},"Este aparelho e a nuvem mudaram. Escolha qual versão vale. A outra fica guardada: Fichas → Alunos → Desfazer restauração."),
@@ -685,16 +692,16 @@ if(navigator.onLine===false){statusNuvem("Sem internet. Envio pendente.");return
 if(lido()!==ultimo)recarregar();
 const k=await cofre("ler");if(!k){statusNuvem("Saia e entre de novo para continuar sincronizando.");return}
 for(let tentativa=0;tentativa<3;tentativa++){
-const rv=await lerNuvem(e,"/rev"),texto=conteudo(DB),hl=await impressao(texto),mudou=hl!==e.base,vazio=semDados(DB);
-if(rv===null){if(vazio){statusNuvem("Nada para enviar ainda.");return}if(await enviar(e,k,1,texto,hl))return emDia();continue}
-if(e.base&&rv===e.rev){if(!mudou)return emDia();if(!vazio){if(await enviar(e,k,rv+1,texto,hl))return emDia();continue}}
+const rv=await lerNuvem(e,"/rev"),ids=Object.entries(marcas()).filter(p=>p[1]===1).map(p=>p[0]),texto=conteudo(DB),hl=await impressao(texto),mudou=hl!==e.base,vazio=semDados(DB);
+if(rv===null){if(vazio){statusNuvem("Nada para enviar ainda.");return}if(await enviar(e,k,1,texto,hl))return emDia(ids);continue}
+if(e.base&&rv===e.rev){if(!mudou)return emDia(ids);if(!vazio){if(await enviar(e,k,rv+1,texto,hl))return emDia(ids);continue}}
 const n=await lerNuvem(e);if(!n)continue;
 if(n.esquema>ESQUEMA){statusNuvem("Atualize o app neste aparelho para sincronizar.");return}
 if(e.pend&&n.op===e.pend.op){e.rev=n.rev;e.base=e.pend.h;delete e.pend;gravaEst(e);continue}
 let r;try{r=await abrirNuvem(n,k)}catch(x){statusNuvem("Não consegui abrir os dados da nuvem. Saia e entre de novo com a senha certa.");return}
-if(await impressao(conteudo(r))===hl){e.rev=n.rev;e.base=hl;delete e.pend;gravaEst(e);return emDia()}
+if(await impressao(conteudo(r))===hl){e.rev=n.rev;e.base=hl;delete e.pend;gravaEst(e);return emDia(ids)}
 const escolha=op&&op.escolha&&op.rev===n.rev?op.escolha:"";
-if(escolha==="local"){if(!guardarOutra(ser(r)))return;render();if(await enviar(e,k,n.rev+1,texto,hl))return emDia();continue}
+if(escolha==="local"){if(!guardarOutra(ser(r)))return;render();if(await enviar(e,k,n.rev+1,texto,hl))return emDia(ids);continue}
 const baixar=(e.base&&!mudou&&n.rev>e.rev)||(!e.base&&vazio);
 if(baixar||escolha==="nuvem"){if(!escolha&&digitando()){statusNuvem("Há novidades na nuvem. Entram quando você terminar de digitar.");agendarSync();return}
 if(escolha&&!guardarOutra(ser(DB)))return;if(await aplicar(r,e,n.rev,hl))return;continue}
@@ -703,7 +710,8 @@ perguntarConflito(n,r);statusNuvem("Aguardando a sua escolha.");return}
 statusNuvem("A nuvem recusou a gravação. Confira as regras do Firebase.")}
 function sincronizar(op){if(!NUVEM.banco||!est())return Promise.resolve();
 const roda=()=>passo(op).catch(x=>statusNuvem(x&&x.entrar?"Sua sessão acabou. Toque em Sair e entre de novo.":x&&x.regras?"A nuvem recusou o acesso. Confira as regras do Firebase.":x&&x.grande?"Os dados passaram do limite da nuvem. Faça um backup e apague históricos antigos.":"Sem conexão com a nuvem. Envio pendente."));
-return syncFila=syncFila.then(()=>navigator.locks?navigator.locks.request("ficha-sync",roda):roda())}
+const tudoJunto=()=>roda().then(()=>verCaixa().catch(()=>{}));
+return syncFila=syncFila.then(()=>navigator.locks?navigator.locks.request("ficha-sync",tudoJunto):tudoJunto())}
 function telaEntrar(){const campo=(r,t,auto)=>h("input",{type:t,"aria-label":r,autocomplete:auto,autocapitalize:"off",autocorrect:"off",spellcheck:"false"});
 const email=campo("E-mail da conta","email","username"),senha=campo("Senha da conta","password","current-password"),erro=h("div",{class:"erro",role:"alert"}),ok=h("button",{class:"pri",type:"submit"},"Entrar");erro.style.display="none";
 const falha=(t,b)=>{erro.textContent=t;erro.style.display="block";b.disabled=false};
@@ -723,7 +731,7 @@ try{const sal=n?deb64(n.sal):crypto.getRandomValues(new Uint8Array(16)),iter=n?n
 if(!f.isConnected)return;await cofre("gravar",k);gravaEst({...e,sal:b64(sal),iter});fecharModal();conflitoAdiado=false;render();msg("Sincronização ligada neste aparelho.");sincronizar(true)}
 catch(x){falha(n?"Senha de proteção incorreta. Nada foi alterado.":"Não foi possível ativar neste aparelho.")}};
 modal("Proteção dos dados",f);s1.focus()}
-async function sairConta(){if(!confirm("Desligar a sincronização neste aparelho? Os dados continuam aqui e na nuvem."))return;clearTimeout(tSync);localStorage.removeItem(KEYN);sessao=null;try{await cofre("apagar")}catch(e){}statusNuvem("");render()}
+async function sairConta(){if(!confirm("Desligar a sincronização neste aparelho? Os dados continuam aqui e na nuvem."))return;clearTimeout(tSync);localStorage.removeItem(KEYN);localStorage.removeItem(KEYCX);recebidas=[];sessao=null;try{await cofre("apagar")}catch(e){}statusNuvem("");render()}
 function cardNuvem(){if(!NUVEM.banco)return null;const e=est();
 return h("div",{class:"card painel"},h("h2",{},"Sincronização"),e?[h("div",{class:"hint"},"Conta: "+e.email),h("div",{class:"dados",id:"nuvem-st",role:"status"},nuvemTexto||"Aguardando a primeira sincronização."),
 h("div",{class:"row"},h("button",{onclick:()=>sincronizar(true)},"Sincronizar agora"),h("button",{onclick:sairConta},"Sair"))]
@@ -731,6 +739,31 @@ h("div",{class:"row"},h("button",{onclick:()=>sincronizar(true)},"Sincronizar ag
 addEventListener("online",()=>sincronizar());
 document.addEventListener("visibilitychange",()=>sincronizar());
 setInterval(()=>{if(!document.hidden)sincronizar()},6e4);
+/* ---------- anamneses enviadas direto pelo aluno ---------- */
+const KEYCX="ficha_caixa";let recebidas=[];
+const marcas=()=>{try{return JSON.parse(localStorage.getItem(KEYCX))||{}}catch(e){return{}}};
+const marcar_cx=m=>{try{localStorage.setItem(KEYCX,JSON.stringify(m))}catch(e){}};
+const urlsafe=t=>t.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const lerChaves=async e=>{const r=await acesso(e,undefined,"","chaves");if(!r.ok)throw r.status===401||r.status===403?{regras:true}:new Error("rede");return r.json()};
+/* um par de chaves por conta: a pública vai no link, a particular fica na nuvem cifrada com a senha de proteção */
+async function chaveCaixa(e,k){let c=await lerChaves(e);if(c)return c;
+const par=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveKey"]),iv=crypto.getRandomValues(new Uint8Array(12));
+c={pub:b64(new Uint8Array(await crypto.subtle.exportKey("raw",par.publicKey))),iv:b64(iv),priv:b64(new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,await crypto.subtle.exportKey("pkcs8",par.privateKey))))};
+const r=await acesso(e,{method:"PUT",body:JSON.stringify(c)},"","chaves");if(r.ok)return c;c=await lerChaves(e);if(c)return c;throw r.status===401||r.status===403?{regras:true}:new Error("rede")}
+async function verCaixa(){const e=est();if(!NUVEM.banco||!e||navigator.onLine===false){return}const k=await cofre("ler");if(!k)return;
+let m=marcas();for(const id of Object.keys(m))if(m[id]===2){const r=await acesso(e,{method:"DELETE"},"/"+id,"caixa");if(r.ok){delete m[id];marcar_cx(m)}}
+const r=await acesso(e,undefined,"","caixa",'&orderBy=%22%24key%22&limitToFirst=20');if(!r.ok)return;const itens=Object.entries(await r.json()||{});
+let priv=null;if(itens.length){const c=await lerChaves(e);if(c)try{priv=await crypto.subtle.importKey("pkcs8",await crypto.subtle.decrypt({name:"AES-GCM",iv:deb64(c.iv)},k,deb64(c.priv)),{name:"ECDH",namedCurve:"P-256"},false,["deriveKey"])}catch(x){}}
+const novas=[];for(const[id,v]of itens){let texto="",x=null;try{const pub=await crypto.subtle.importKey("raw",deb64(v.epk),{name:"ECDH",namedCurve:"P-256"},false,[]),a=await crypto.subtle.deriveKey({name:"ECDH",public:pub},priv,{name:"AES-GCM",length:256},false,["decrypt"]);
+texto=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:deb64(v.iv)},a,deb64(v.dados)));x=lerAnamnese(texto)}catch(err){}
+novas.push({id,texto,x,quando:+v.quando||0})}
+if(est())recebidas=novas.sort((a,b)=>a.quando-b.quando);pintaCaixa()}
+async function descartar(id){if(!confirm("Descartar esta resposta? Não dá para recuperar."))return;const e=est();if(!e)return;
+try{const r=await acesso(e,{method:"DELETE"},"/"+id,"caixa");if(!r.ok)throw 0;recebidas=recebidas.filter(o=>o.id!==id);pintaCaixa()}catch(x){alert("Não consegui descartar agora. Confira a internet.")}}
+function pintaCaixa(){const d=document.getElementById("cx");if(!d)return;d.textContent="";const m=marcas(),l=recebidas.filter(o=>!m[o.id]);if(!l.length)return;
+d.append(h("div",{class:"card painel"},h("h2",{},"Anamneses recebidas ("+l.length+")"),l.map(o=>h("div",{class:"aluno"},h("div",{class:"row"},h("b",{},o.x?o.x.nome:"Resposta que não abre"),o.quando?h("span",{class:"hint"},new Date(o.quando).toLocaleString("pt-BR")):null),
+h("div",{class:"row"},o.x?h("button",{onclick:()=>modal("Resposta de "+o.x.nome,h("div",{class:"dados",style:"white-space:pre-wrap;overflow-wrap:anywhere"},o.texto),h("div",{class:"row"},h("button",{type:"button",onclick:fecharModal},"Fechar")))},"Ver"):null,
+o.x?h("button",{class:"pri",onclick:()=>guardarAnamnese(o.x,()=>{const n=marcas();n[o.id]=1;marcar_cx(n);pintaCaixa()})},"Importar"):null,h("button",{onclick:()=>descartar(o.id)},"Descartar"))))))}
 function render(){
 document.body.classList.remove("imp-aval");
 const bar=document.getElementById("bar");bar.textContent="";
@@ -746,7 +779,7 @@ const ap=card("aparencia","Aparência e logomarca",h("label",{},"Esquemas pronto
 logoRow("logo","do personal"),logoRow("logo2","da academia"),
 D.logo||D.logo2?h("div",{class:"row"},h("label",{style:"margin:0"},"Altura das logos"),rg):null);
 listas();
-const cards=document.getElementById("cards");cards.textContent="";if(vista==="hoje")cards.append(...telaHoje());else if(vista==="painel")cards.append(...telaPainel());else cards.append(h("div",{id:"alerta"},alertaSaude(atual())),cardAlunos(),cardAgenda(),cardSaude(),cardCargas(),cardAvaliacao(),cardModelos(),cardBib(),ap);
+const cards=document.getElementById("cards");cards.textContent="";if(vista==="hoje")cards.append(h("div",{id:"cx"}),...telaHoje());else if(vista==="painel")cards.append(...telaPainel());else cards.append(h("div",{id:"alerta"},alertaSaude(atual())),cardAlunos(),cardAgenda(),cardSaude(),cardCargas(),cardAvaliacao(),cardModelos(),cardBib(),ap);
 const nv=cardNuvem();if(nv)cards.append(nv);
 cards.append(h("a",{href:"guia.html",class:"guia noprint"},"Guia de uso"));
 const sh=document.getElementById("sheet");sh.textContent="";sh.classList.toggle("oculta",vista!=="fichas");
@@ -771,7 +804,7 @@ h("button",{class:"add noprint",onclick:()=>{if(d.exs.length>=40){msg("Limite de
 h("div",{class:"sign pronly"},h("div",{},"Assinatura do personal"),h("div",{},"Assinatura do cliente"))))});
 sh.append(h("div",{class:"noprint",style:"padding:0 16px 8px"},h("button",{onclick:()=>{if(D.days.length>=12){alert("Limite de 12 treinos.");return}D.days.push({nome:"Treino "+letra(),exs:[]});save();render()}},"＋ Novo treino")),
 h("div",{class:"foot noprint"},(NUVEM.banco&&est()?"Sincronização ligada: faça backup mesmo assim.":"Os dados ficam apenas neste aparelho: faça backup com frequência.")+" Para o cliente, use “Exportar PDF”."));
-setLogo();applyTheme();upd()}
+setLogo();applyTheme();upd();pintaCaixa()}
 if(NUVEM.banco&&est())msg("");
 render();
 sincronizar();
