@@ -83,6 +83,11 @@ a.zap{font-weight:600;font-size:14px;padding:9px 14px;border-radius:8px;border:1
 #modal label{display:block;margin-top:10px}
 #modal label.mostrar{display:flex;gap:6px;align-items:center}
 #modal .erro{margin-top:8px}
+.exc{display:flex;align-items:center;gap:2px}
+.exc input{flex:1;min-width:0}
+.exc .exb{flex:none;min-width:40px;min-height:36px;padding:4px 0;font-size:18px}
+.exop h3{margin:14px 0 4px;font-size:12px;color:#6b7280}
+.exop button{display:block;width:100%;text-align:left;margin-bottom:4px}
 .resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;font-size:12px;color:#6b7280;text-align:center}
 .resumo b{display:block;font-size:17px;color:#111827}
 .selo{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:#f3f4f6;color:#374151}
@@ -370,6 +375,16 @@ h("div",{class:"row"},f,h("button",{onclick:()=>{const v=f.value.trim();if(!v||D
 DB.bib.frases.map((t,i)=>linha(t,armBtn("Excluir",()=>{DB.bib.frases.splice(i,1);fim()}))))}
 const todosEx=()=>GR.flatMap(g=>LIB[g].map(n=>({n,g}))).concat(DB.bib.ex);
 const exg=nome=>(todosEx().find(e=>e.n.toLowerCase()===nome.trim().toLowerCase())||{}).g;
+/* lista completa para escolher no toque: no celular, o teclado só mostra três sugestões */
+function escolherEx(ex,g,n){const sg=h("select",{"aria-label":"Mostrar grupo"},h("option",{value:""},"Todos os grupos"),GR.map(x=>h("option",{value:x},x)));sg.value=GR.includes(ex.g)?ex.g:"";
+const busca=h("input",{type:"text",placeholder:"Buscar pelo nome","aria-label":"Buscar exercício",autocomplete:"off"}),lista=h("div",{class:"exop"});
+const sem=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const usar=e=>{fecharModal();n[0].value=e.n;n[0].dispatchEvent(new Event("input"));ex.g=e.g;g[0].value=e.g;g[1].textContent=e.g;save()};
+const mostra=()=>{lista.textContent="";const itens=todosEx().filter(e=>(!sg.value||e.g===sg.value)&&sem(e.n).includes(sem(busca.value.trim())));
+if(!itens.length){lista.append(h("div",{class:"hint"},"Nenhum exercício encontrado. Feche e digite o nome no campo."));return}
+let atual="";itens.sort((a,b)=>GR.indexOf(a.g)-GR.indexOf(b.g)).forEach(e=>{if(e.g!==atual){atual=e.g;lista.append(h("h3",{},e.g))}lista.append(h("button",{type:"button",onclick:()=>usar(e)},e.n))})};
+sg.onchange=mostra;busca.oninput=mostra;mostra();
+modal("Escolher exercício",h("div",{class:"row"},h("button",{type:"button",onclick:fecharModal},"Fechar")),h("label",{},"Grupo"),sg,h("label",{},"Busca"),busca,lista)}
 function listas(){const põe=(id,itens)=>{let d=document.getElementById(id);if(!d){d=h("datalist",{id});document.body.append(d)}d.textContent="";itens.forEach(([v,l])=>d.append(h("option",l?{value:v,label:l}:{value:v})))};
 põe("exlist",todosEx().map(e=>[e.n,e.g]));
 põe("obslist",[...new Set(["Fazer uma série de aquecimento antes das séries válidas.","Diminuindo a carga e vai aumentando o número de repetições.",...DB.bib.frases])].map(v=>[v]));
@@ -709,7 +724,7 @@ const g=sel(ex,"g"),n=inp(ex,"n",{type:"text",list:"exlist",placeholder:"Exercí
 if(ex===newEx){n[0].setAttribute("data-new","1");newEx=null}
 n[0].onchange=()=>{const gg=exg(ex.n);if(gg&&ex.g!==gg){ex.g=gg;g[0].value=gg;g[1].textContent=gg;save()}};
 const mv=k=>{const j=i+k;if(j<0||j>=d.exs.length)return;[d.exs[i],d.exs[j]]=[d.exs[j],d.exs[i]];save();render()};
-return h("tr",{},h("td",{class:"n"},i+1),h("td",{},g),h("td",{style:"min-width:200px"},n),h("td",{style:"width:58px"},s),h("td",{style:"width:84px"},r),h("td",{style:"width:72px"},c),h("td",{style:"width:84px"},dd),h("td",{style:"min-width:140px"},o),
+return h("tr",{},h("td",{class:"n"},i+1),h("td",{},g),h("td",{style:"min-width:200px"},h("div",{class:"exc"},n,h("button",{type:"button",class:"exb noprint","aria-label":"Ver lista de exercícios",onclick:()=>escolherEx(ex,g,n)},"▾"))),h("td",{style:"width:58px"},s),h("td",{style:"width:84px"},r),h("td",{style:"width:72px"},c),h("td",{style:"width:84px"},dd),h("td",{style:"min-width:140px"},o),
 h("td",{class:"ctl noprint"},h("button",{onclick:()=>mv(-1),"aria-label":"Subir"},"↑")," ",h("button",{onclick:()=>mv(1),"aria-label":"Descer"},"↓")," ",(b=>(b.setAttribute("aria-label","Remover"),b))(armBtn("✕",()=>{d.exs.splice(i,1);save();render()},"","✕?"))))});
 const head=h("tr",{},["Nº","Grupo","Exercício","Séries","Reps","Carga","Descanso","Observações"].map(t=>h("th",{},t)),h("th",{class:"noprint"},""));
 const tbl=d.exs.length?h("div",{class:"tw"},h("table",{},h("thead",{},head),h("tbody",{},rows))):h("div",{class:"empty noprint"},"Nenhum exercício ainda. Toque em “＋ Adicionar exercício”.");
