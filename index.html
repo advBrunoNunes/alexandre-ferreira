@@ -210,13 +210,13 @@ const inteiro=(v,min,max)=>Number.isFinite(+v)?Math.min(max,Math.max(min,Math.tr
 const dinheiro=v=>Number.isFinite(+v)&&+v>0?Math.round(+v*100)/100:0;
 const MEDIDAS=[["peso","Peso (kg)"],["altura","Altura (cm)"],["gordura","Gordura (%)"],["peito","Peito (cm)"],["cintura","Cintura (cm)"],["abdomen","Abdômen (cm)"],["quadril","Quadril (cm)"],["bracoD","Braço direito (cm)"],["bracoE","Braço esquerdo (cm)"],["coxaD","Coxa direita (cm)"],["coxaE","Coxa esquerda (cm)"],["pantD","Panturrilha direita (cm)"],["pantE","Panturrilha esquerda (cm)"]];
 const PARQ=["Algum médico já disse que tem problema de coração e que só deveria fazer atividade física com supervisão médica?","Sente dor no peito quando faz atividade física?","No último mês, sentiu dor no peito sem estar fazendo atividade física?","Perde o equilíbrio por tontura ou já perdeu a consciência?","Tem problema ósseo ou articular que pode piorar com a atividade física?","Algum médico receita remédio para pressão ou para o coração?","Sabe de outro motivo para não fazer atividade física?"];
-const SAUDE=[["lesoes","Lesões e dores"],["cirurgias","Cirurgias"],["doencas","Doenças"],["remedios","Remédios em uso"],["contato","Contato de emergência (nome e telefone)"]];
+const SAUDE=[["lesoes","Lesões e dores"],["cirurgias","Cirurgias"],["doencas","Doenças"],["remedios","Remédios em uso"],["contato","Contato de emergência (nome e telefone)"],["anamnese","Outras informações da anamnese"]];
 const idxDe=r=>Number.isInteger(r.idx)&&r.idx>=0&&r.idx<12?{idx:r.idx}:{};
 const emCm=v=>v&&v<3?Math.round(v*1000)/10:v;
 function acompanhamento(a){const x=a&&a.saude||{};
 return{cargas:lista(a&&a.cargas).slice(0,200).map(c=>({id:txt(c.id,40)||uid(),data:ehData(c.data),treino:txt(c.treino,300),...idxDe(c),itens:lista(c.itens).slice(0,40).map(i=>({n:txt(i.n,300),kg:dinheiro(i.kg),reps:txt(i.reps,40),...(inteiro(i.oc,0,39)?{oc:inteiro(i.oc,0,39)}:{})})).filter(i=>i.n&&(i.kg||i.reps))})).filter(c=>c.data&&c.itens.length),
 avaliacoes:lista(a&&a.avaliacoes).map(v=>({id:txt(v.id,40)||uid(),data:ehData(v.data),...Object.fromEntries(MEDIDAS.map(([k])=>[k,k==="altura"?emCm(dinheiro(v[k])):dinheiro(v[k])]))})).filter(v=>v.data),
-saude:{parq:PARQ.map((_,i)=>["s","n"].includes(x.parq&&x.parq[i])?x.parq[i]:""),...Object.fromEntries(SAUDE.map(([k])=>[k,txt(x[k],600)])),autorizadoEm:ehData(x.autorizadoEm)}}}
+saude:{parq:PARQ.map((_,i)=>["s","n"].includes(x.parq&&x.parq[i])?x.parq[i]:""),...Object.fromEntries(SAUDE.map(([k])=>[k,txt(x[k],k==="anamnese"?1500:600)])),autorizadoEm:ehData(x.autorizadoEm)}}}
 function extrasDe(a){const dias={};Object.entries(a&&a.dias||{}).forEach(([k,v])=>{if(/^[0-6]$/.test(k))dias[k]=typeof v==="string"&&/^\d\d:\d\d$/.test(v)?v:""});const c=a&&a.cob||{};
 return{...acompanhamento(a),zap:txt(a&&a.zap,30),dias,
 cob:{tipo:["mensal","pacote"].includes(c.tipo)?c.tipo:"",valor:dinheiro(c.valor),venc:ehData(c.venc),dia:inteiro(c.dia,0,31),porPacote:inteiro(c.porPacote,0,999),saldo:inteiro(c.saldo,-999,9999)},
@@ -347,6 +347,41 @@ else if(x&&Array.isArray(x.days))importarFicha(x);else throw 0}catch(e){msg("Est
 function card(id,titulo,...k){const d=h("details",{class:"card",id:"c-"+id},h("summary",{},titulo),h("div",{class:"in"},...k));d.open=!!abertos[id];d.ontoggle=()=>{abertos[id]=d.open};return d}
 const linha=(texto,...botoes)=>h("div",{class:"item"},h("span",{},texto),...botoes);
 const temCopia=()=>{try{return!!localStorage.getItem(KEYDB+"_antes")}catch(e){return false}};
+/* ---------- anamnese preenchida pelo aluno ---------- */
+const KEYMZ="ficha_meu_zap";
+const soZap=t=>{const cru=String(t).trim();let n=cru.replace(/\D/g,"");if(!cru.startsWith("+")){n=n.replace(/^0+/,"");if(n.length===10||n.length===11)n="55"+n}return n};
+function linkAnamnese(){const num=h("input",{type:"text",inputmode:"tel","aria-label":"Seu WhatsApp",placeholder:"(11) 91234-5678",value:localStorage.getItem(KEYMZ)||""}),saida=h("div",{});
+const gera=()=>{const n=soZap(num.value);saida.textContent="";if(n.length<10){saida.append(h("div",{class:"hint"},"Digite o seu WhatsApp com DDD para criar o link."));return}
+try{localStorage.setItem(KEYMZ,num.value.trim())}catch(e){}
+const url=new URL("anamnese.html",location.href.split("#")[0]).href+"#w="+n,campo=h("input",{type:"text",readonly:"","aria-label":"Link da anamnese",value:url});
+saida.append(campo,h("div",{class:"row"},h("button",{type:"button",class:"pri",onclick:()=>{const ok=()=>msg("Link copiado."),manual=()=>{campo.focus();campo.select();alert("Selecione o link e copie.")};navigator.clipboard?navigator.clipboard.writeText(url).then(()=>{ok();alert("Link copiado.")},manual):manual()}},"Copiar link"),
+h("a",{class:"zap",target:"_blank",rel:"noopener",href:"https://wa.me/?text="+encodeURIComponent("Antes do primeiro treino, responda este questionário: "+url)},"Enviar pelo WhatsApp")))};
+num.oninput=gera;gera();
+modal("Link da anamnese",h("div",{class:"hint"},"O aluno preenche no celular dele e manda as respostas para o número abaixo."),h("label",{},"Seu WhatsApp, com DDD"),num,saida,h("div",{class:"row"},h("button",{type:"button",onclick:fecharModal},"Fechar")))}
+function lerAnamnese(t){const c=r=>{const m=t.match(new RegExp("^(?:\\[[^\\]\\n]*\\][^:\\n]*: )?"+r+":[ \\t]*(.*)$","m"));return m?m[1].trim():""};
+const iso=d=>{const m=d.match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?m[3]+"-"+m[2]+"-"+m[1]:""};
+const x={nome:c("Nome").slice(0,80),nasc:c("Nascimento"),zap:c("WhatsApp").slice(0,30),prof:c("Profissão"),peso:lerValor(c("Peso")),altura:emCm(lerValor(c("Altura"))),
+parq:c("PAR-Q").split(",").map(v=>/^\s*sim/i.test(v)?"s":/^\s*n[aã]o/i.test(v)?"n":""),lesoes:c("Lesões e dores"),cirurgias:c("Cirurgias"),doencas:c("Doenças"),remedios:c("Remédios"),objetivo:c("Objetivo"),exp:c("Experiência"),disp:c("Disponibilidade"),foco:c("Foco"),contato:c("Contato de emergência"),mais:c("Observações"),aceite:/^sim/i.test(c("Autorização"))?iso(c("Autorização")):""};
+return x.nome&&x.parq.length===PARQ.length&&x.aceite?x:null}
+function guardarAnamnese(x){save();const z=soZap(x.zap),nm=x.nome.toLowerCase();
+const nota=o=>(z&&soZap(o.zap)===z?1:0)+(o.ficha.cliente.trim().toLowerCase()===nm?1:0);
+const iguais=DB.alunos.filter(o=>nota(o)).sort((p,q)=>nota(q)-nota(p));
+if(!iguais.length){aplicarAnamnese(x);return}
+const usar=id=>{fecharModal();aplicarAnamnese(x,id)};
+modal("Aluno já cadastrado?",h("div",{class:"hint"},"Há cadastro com o mesmo nome ou WhatsApp de "+x.nome+". Atualizar substitui o PAR-Q e os dados de saúde respondidos."),
+h("div",{class:"exop"},iguais.map(o=>h("button",{type:"button",onclick:()=>usar(o.id)},"Atualizar "+nomeDe(o)+(o.zap?" · "+o.zap:""))),h("button",{type:"button",class:"pri",onclick:()=>usar()},"Criar novo aluno"),h("button",{type:"button",onclick:fecharModal},"Cancelar")))}
+function aplicarAnamnese(x,id){save();let a=id&&DB.alunos.find(o=>o.id===id);
+if(!a){a=DB.alunos.find(emBranco);if(!a){a=novoAluno({...fichaDe(null),academia:D.academia||ACADEMIA_PADRAO});DB.alunos.push(a)}a.ficha.cliente=x.nome}
+if(x.zap)a.zap=x.zap;if(x.objetivo&&!a.ficha.objetivo)a.ficha.objetivo=x.objetivo;
+x.parq.forEach((v,i)=>{if(v)a.saude.parq[i]=v});["lesoes","cirurgias","doencas","remedios","contato"].forEach(k=>{if(x[k])a.saude[k]=x[k]});
+a.saude.anamnese=[["Objetivo",x.objetivo],["Nascimento",x.nasc],["Altura (cm)",x.peso?"":x.altura||""],["Profissão",x.prof],["Experiência",x.exp],["Disponibilidade",x.disp],["Foco",x.foco],["Observações",x.mais]].filter(p=>p[1]).map(p=>p[0]+": "+p[1]).join("\n").slice(0,1500);
+a.saude.autorizadoEm=x.aceite;
+if(x.peso&&!a.avaliacoes.some(v=>v.data===x.aceite))a.avaliacoes.push({id:uid(),data:x.aceite,...Object.fromEntries(MEDIDAS.map(([k])=>[k,0])),peso:x.peso,altura:x.altura});
+DB.ativo=a.id;abertos.saude=true;if(tudo())msg("Anamnese de "+x.nome+" importada. Confira a ficha de saúde.")}
+function importarAnamnese(){const t=h("textarea",{rows:9,"aria-label":"Resposta do aluno",placeholder:"Cole aqui a mensagem que o aluno mandou"}),erro=h("div",{class:"erro",role:"alert"});erro.style.display="none";
+modal("Importar anamnese",h("div",{class:"hint"},"No WhatsApp, segure a mensagem do aluno, toque em Copiar e cole abaixo."),t,erro,h("div",{class:"row"},h("button",{type:"button",class:"pri",onclick:()=>{const x=lerAnamnese(t.value.replace(/\r/g,""));
+if(!x){erro.textContent="Não reconheci a anamnese. Copie a mensagem inteira.";erro.style.display="block";return}
+fecharModal();guardarAnamnese(x)}},"Importar"),h("button",{type:"button",onclick:fecharModal},"Cancelar")))}
 function cardAlunos(){const a=atual();
 const s=h("select",{id:"quem","aria-label":"Aluno"},DB.alunos.slice().sort((x,y)=>nomeDe(x).localeCompare(nomeDe(y),"pt-BR")).map(x=>h("option",{value:x.id},nomeDe(x))));s.value=a.id;s.onchange=()=>trocar(s.value);
 const dias=DB.backupEm?Math.round((new Date(hoje())-new Date(DB.backupEm))/864e5):null;
@@ -355,6 +390,7 @@ h("div",{class:"row"},h("button",{class:"pri",onclick:()=>{save();const livre=DB
 h("button",{onclick:()=>{save();adicionar({...copia(atual().ficha),cliente:"",inicio:"",reavaliacao:""});msg("Ficha copiada. Escreva o nome do novo aluno.")}},"Copiar ficha para novo aluno"),
 h("button",{onclick:()=>{if(!temTreino(pick(D,FF))){alert("Esta ficha ainda está vazia.");return}if(!confirm("Começar um novo ciclo? A ficha atual é guardada no histórico e você edita uma cópia."))return;save();arquivar(atual());atual().ficha.inicio=hoje();atual().ficha.reavaliacao="";zeraTreino(atual());if(tudo())msg("Novo ciclo criado.")}},"Novo ciclo"),
 h("button",{onclick:()=>{if(!confirm("Excluir "+nomeDe(atual())+" com histórico, presenças, pagamentos, cargas, avaliações e saúde? Não dá para desfazer."))return;DB.alunos=DB.alunos.filter(x=>x.id!==DB.ativo);if(!DB.alunos.length)DB.alunos.push(novoAluno());DB.ativo=DB.alunos[0].id;limparRascunhos();if(tudo())[KEYDB,KEYANT].forEach(k=>localStorage.removeItem(k+"_antes"))}},"Excluir aluno")),
+h("div",{class:"row"},h("button",{onclick:linkAnamnese},"Link de anamnese"),h("button",{onclick:importarAnamnese},"Importar anamnese")),
 h("label",{style:"margin-top:12px"},"Fichas anteriores deste aluno"),
 a.historico.length?a.historico.map(v=>linha(dmy(v.data)+" · "+v.ficha.days.map(d=>d.nome).join(", "),
 h("button",{onclick:()=>{if(!confirm("Voltar a esta ficha? A atual vai para o histórico."))return;save();const x=atual();arquivar(x);x.ficha={...copia(v.ficha),cliente:x.ficha.cliente,inicio:x.ficha.inicio,reavaliacao:x.ficha.reavaliacao};zeraTreino(x);tudo()}},"Usar"),
@@ -501,7 +537,7 @@ const titulo=()=>"Ficha de saúde"+(restricoes(a).length?" ⚠":""),frase=()=>x.
 const rotulo=h("div",{},frase());
 const anotar=()=>{persist();if(a!==atual())return;const al=document.getElementById("alerta");al.textContent="";const n=alertaSaude(a);if(n)al.append(n);rotulo.textContent=frase();const su=rotulo.closest("details");if(su)su.querySelector("summary").textContent=titulo()};
 const perguntas=PARQ.map((q,i)=>{const s=h("select",{"aria-label":"PAR-Q "+(i+1)},h("option",{value:""},"—"),h("option",{value:"n"},"Não"),h("option",{value:"s"},"Sim"));s.value=x.parq[i];s.onchange=()=>{x.parq[i]=s.value;anotar()};return h("div",{class:"parq"},h("span",{},(i+1)+". "+q),s)});
-const textos=SAUDE.map(([k,l])=>{const t=h("textarea",{rows:2,maxlength:600,"aria-label":l});t.value=x[k];t.oninput=t.onchange=()=>{x[k]=t.value;anotar()};return h("div",{style:"margin-top:8px"},h("label",{},l),t)});
+const textos=SAUDE.map(([k,l])=>{const t=h("textarea",{rows:k==="anamnese"&&x[k]?7:2,maxlength:k==="anamnese"?1500:600,"aria-label":l});t.value=x[k];t.oninput=t.onchange=()=>{x[k]=t.value;anotar()};return h("div",{style:"margin-top:8px"},h("label",{},l),t)});
 const ok=h("input",{type:"checkbox","aria-label":"Aluno autorizou"});ok.checked=!!x.autorizadoEm;ok.onchange=()=>{x.autorizadoEm=ok.checked?hoje():"";anotar()};
 return card("saude",titulo(),h("div",{class:"dia",style:"margin-top:8px"},ok,rotulo),
 h("div",{class:"hint"},"Questionário de prontidão (PAR-Q). Não substitui avaliação médica."),perguntas,textos)}
