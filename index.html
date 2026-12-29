@@ -36,7 +36,7 @@ details.card summary{padding:11px 14px;font-weight:700;cursor:pointer}
 .fields .wide{grid-column:1/-1}
 label{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--mut);display:block;margin-bottom:2px}
 .sheet label{color:var(--tx);opacity:.75}
-input[type=text],input[type=date],input[type=tel],input[type=time],input[type=number],select{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px;background:#fff;color:#111827}
+input[type=text],input[type=date],input[type=tel],input[type=time],input[type=number],input[type=search],select{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px;background:#fff;color:#111827}
 input[type=color]{width:100%;height:36px;border:1px solid var(--line);border-radius:6px;padding:2px;background:#fff}
 .day{padding:14px 16px;border-bottom:1px solid var(--line)}
 .dayh{display:flex;gap:8px;align-items:center;margin-bottom:8px}
@@ -86,6 +86,12 @@ a.zap{font-weight:600;font-size:14px;padding:9px 14px;border-radius:8px;border:1
 #nav button{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:#a1a1aa;font-size:12px;padding:6px 2px}
 #nav button.ativa{color:#f0c864}
 .colunas{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}.colunas label{display:flex;align-items:center;gap:6px;margin:0;padding:4px 0}
+.lista-al .item{display:block;width:100%;text-align:left;margin-top:8px;padding:12px}.lista-al small{display:block;font-weight:400;color:var(--mut);margin-top:2px}
+.lista-al .item[hidden]{display:none}
+.aluno-topo{margin-bottom:10px}.aluno-topo h2{margin:0;font-size:18px;flex:1;min-width:0;overflow-wrap:anywhere}
+.abas-al{display:flex;gap:4px;background:#0b0b0d;border-radius:12px;padding:4px;margin-top:8px}
+.abas-al button{flex:1;min-width:0;background:transparent;border:0;color:#d4d4d8;padding:9px 2px;font-size:13px}
+.abas-al button.ativa{background:#d4a63c;color:#0b0b0d}
 #nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* menu some só com o teclado aberto; caixas, cores, datas e controles não abrem teclado */
 @media(max-width:700px),(max-height:500px){body:has(input:not([type=checkbox],[type=color],[type=range],[type=file],[type=date],[type=time]):focus,textarea:focus) #nav{display:none}}
@@ -278,7 +284,7 @@ try{const t=ser(DB);try{localStorage.setItem(KEYDB,t)}catch(e){localStorage.remo
 const atual=()=>DB.alunos.find(a=>a.id===DB.ativo);
 const montaD=()=>{D={...copia(DB.perfil),...copia(atual().ficha)}};
 let DB=loadDB(),D,newEx=null,logoEl=null,logo2El=null;
-const abertos={alunos:true};
+const abertos={};
 montaD();persist();
 if(ilegivel&&!bloqueado)msg("Não consegui ler os dados salvos. Restaure o último backup em Ajustes → “Abrir arquivo”.");
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
@@ -287,7 +293,7 @@ function save(){atual().ficha=pick(D,FF);DB.perfil=pick(D,PF);return persist()}
 function msg(t){document.getElementById("msg").textContent=t}
 function h(tag,p,...k){const e=document.createElement(tag);for(const[a,v]of Object.entries(p||{})){if(a==="class")e.className=v;else if(a.startsWith("on"))e.addEventListener(a.slice(2),v);else e.setAttribute(a,v)}k.flat(Infinity).forEach(c=>{if(c!=null)e.append(c.nodeType?c:document.createTextNode(c))});return e}
 const dmy=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?m[3]+"/"+m[2]+"/"+m[1]:v||""};
-function upd(){const q=document.getElementById("quem");if(q&&q.selectedOptions[0])q.selectedOptions[0].textContent=D.cliente.trim()||"Aluno sem nome";
+function upd(){const t=document.getElementById("nome-al");if(t)t.textContent=D.cliente.trim()||"Aluno sem nome";const q=document.getElementById("quem");if(q&&q.selectedOptions[0])q.selectedOptions[0].textContent=D.cliente.trim()||"Aluno sem nome";
 document.title="Ficha de treino"+(D.cliente?" - "+D.cliente:"");
 document.querySelectorAll(".pnc").forEach(e=>e.textContent=D.cliente);
 document.querySelectorAll(".pnp").forEach(e=>e.textContent=D.personal+(D.cref?" · CREF "+D.cref:""));
@@ -356,11 +362,11 @@ modal("Abrir backup",f);s.focus()}
 function importarFicha(x){save();const full=clean(x),f=fichaDe(x),nome=f.cliente.trim().toLowerCase();
 const primeira=DB.alunos.length===1&&vazio(atual().ficha)&&!atual().historico.length;
 const igual=nome&&DB.alunos.find(a=>a.ficha.cliente.trim().toLowerCase()===nome);
-if(igual){if(!confirm("Já existe o aluno "+nomeDe(igual)+". Usar a ficha do arquivo? A ficha atual vai para o histórico."))return;vista="fichas";arquivar(igual);igual.ficha=f;zeraTreino(igual);DB.ativo=igual.id}
+if(igual){if(!confirm("Já existe o aluno "+nomeDe(igual)+". Usar a ficha do arquivo? A ficha atual vai para o histórico."))return;vista="fichas";sub="treino";arquivar(igual);igual.ficha=f;zeraTreino(igual);DB.ativo=igual.id}
 else if(emBranco(atual()))atual().ficha=f;
 else{const a=novoAluno(f);DB.alunos.push(a);DB.ativo=a.id}
 if(primeira){const antes=DB.perfil;DB.perfil=copia(pick(full,PF));["personal","cref","logo2"].forEach(k=>{if(!DB.perfil[k])DB.perfil[k]=antes[k]})}else["personal","cref","logo2"].forEach(k=>{if(!DB.perfil[k]&&full[k])DB.perfil[k]=full[k]});
-vista="fichas";if(tudo())msg("Ficha aberta.")}
+vista="fichas";sub="treino";if(tudo())msg("Ficha aberta.")}
 function voltarRestauracao(){let x=null;try{x=JSON.parse(localStorage.getItem(KEYDB+"_antes"))}catch(e){}
 if(!x||!Array.isArray(x.alunos)){msg("Não encontrei a cópia anterior.");return}
 restaurar(x,"Voltar aos dados de antes da última restauração, com "+lista(x.alunos).length+" aluno(s)? Os dados atuais serão substituídos.")}
@@ -397,9 +403,11 @@ return x.nome&&x.parq.length===PARQ.length&&x.aceite?x:null}
 function guardarAnamnese(x,feito){save();const z=soZap(x.zap),nm=x.nome.toLowerCase();
 const nota=o=>(z&&soZap(o.zap)===z?1:0)+(o.ficha.cliente.trim().toLowerCase()===nm?1:0);
 const iguais=DB.alunos.filter(o=>nota(o)).sort((p,q)=>nota(q)-nota(p));
+/* importando de dentro da saúde de um aluno: ele sempre entra na escolha, para não nascer um cadastro repetido */
+const aberto=vista==="fichas"&&sub==="saude"&&!emBranco(atual())?atual():null,outro=aberto&&!iguais.includes(aberto);if(outro)iguais.unshift(aberto);
 if(!iguais.length){aplicarAnamnese(x,undefined,feito);return}
 const usar=id=>{fecharModal();aplicarAnamnese(x,id,feito)};
-modal("Aluno já cadastrado?",h("div",{class:"hint"},"Há cadastro com o mesmo nome ou WhatsApp de "+x.nome+". Atualizar substitui o PAR-Q e os dados de saúde respondidos."),
+modal(outro?"De quem é esta anamnese?":"Aluno já cadastrado?",h("div",{class:"hint"},(outro?"A resposta é de "+x.nome+", e você está em "+nomeDe(aberto)+".":"Há cadastro com o mesmo nome ou WhatsApp de "+x.nome+".")+" Atualizar substitui o PAR-Q e os dados de saúde respondidos."),
 h("div",{class:"exop"},iguais.map(o=>h("button",{type:"button",onclick:()=>usar(o.id)},"Atualizar "+nomeDe(o)+(o.zap?" · "+o.zap:""))),h("button",{type:"button",class:"pri",onclick:()=>usar()},"Criar novo aluno"),h("button",{type:"button",onclick:fecharModal},"Cancelar")))}
 function aplicarAnamnese(x,id,feito){save();let a=id&&DB.alunos.find(o=>o.id===id);
 if(!a){a=DB.alunos.find(emBranco);if(!a){a=novoAluno({...fichaDe(null),academia:D.academia||ACADEMIA_PADRAO});DB.alunos.push(a)}a.ficha.cliente=x.nome}
@@ -408,26 +416,41 @@ x.parq.forEach((v,i)=>{if(v)a.saude.parq[i]=v});["lesoes","cirurgias","doencas",
 a.saude.anamnese=[["Objetivo",x.objetivo],["Nascimento",x.nasc],["Altura (cm)",x.peso?"":x.altura||""],["Profissão",x.prof],["Experiência",x.exp],["Disponibilidade",x.disp],["Foco",x.foco],["Observações",x.mais]].filter(p=>p[1]).map(p=>p[0]+": "+p[1]).join("\n").slice(0,1500);
 a.saude.autorizadoEm=x.aceite;
 if(x.peso&&!a.avaliacoes.some(v=>v.data===x.aceite))a.avaliacoes.push({id:uid(),data:x.aceite,...Object.fromEntries(MEDIDAS.map(([k])=>[k,0])),peso:x.peso,altura:x.altura});
-DB.ativo=a.id;abertos.saude=true;if(tudo()){msg("Anamnese de "+x.nome+" importada. Confira a ficha de saúde.");if(feito)feito()}}
+DB.ativo=a.id;sub="saude";if(vista==="alunos")vista="fichas";if(tudo()){msg("Anamnese de "+x.nome+" importada. Confira a ficha de saúde.");if(feito)feito()}}
 function importarAnamnese(){const t=h("textarea",{rows:9,"aria-label":"Resposta do aluno",placeholder:"Cole aqui a mensagem que o aluno mandou"}),erro=h("div",{class:"erro",role:"alert"});erro.style.display="none";
 modal("Importar anamnese",h("div",{class:"hint"},"No WhatsApp, segure a mensagem do aluno, toque em Copiar e cole abaixo."),t,erro,h("div",{class:"row"},h("button",{type:"button",class:"pri",onclick:()=>{const x=lerAnamnese(t.value.replace(/\r/g,""));
 if(!x){erro.textContent="Não reconheci a anamnese. Copie a mensagem inteira.";erro.style.display="block";return}
 fecharModal();guardarAnamnese(x)}},"Importar"),h("button",{type:"button",onclick:fecharModal},"Cancelar")))}
 function cardAlunos(){const a=atual();
-const s=h("select",{id:"quem","aria-label":"Aluno"},DB.alunos.slice().sort((x,y)=>nomeDe(x).localeCompare(nomeDe(y),"pt-BR")).map(x=>h("option",{value:x.id},nomeDe(x))));s.value=a.id;s.onchange=()=>trocar(s.value);
-const dias=DB.backupEm?Math.round((new Date(hoje())-new Date(DB.backupEm))/864e5):null;
-return card("alunos","Alunos ("+DB.alunos.length+")",h("div",{class:"row"},s),
-h("div",{class:"row"},h("button",{class:"pri",onclick:()=>{save();const livre=DB.alunos.find(emBranco);if(livre){trocar(livre.id);msg("Já existe um aluno em branco. Escreva o nome dele.");return}adicionar({...fichaDe(null),academia:D.academia||ACADEMIA_PADRAO})}},"＋ Novo aluno"),
-h("button",{onclick:()=>{save();adicionar({...copia(atual().ficha),cliente:"",inicio:"",reavaliacao:""});msg("Ficha copiada. Escreva o nome do novo aluno.")}},"Copiar ficha para novo aluno"),
+return card("alunos","Ações e fichas anteriores",h("div",{class:"row"},h("button",{onclick:()=>{save();adicionar({...copia(atual().ficha),cliente:"",inicio:"",reavaliacao:""});sub="treino";msg("Ficha copiada. Escreva o nome do novo aluno.")}},"Copiar ficha para novo aluno"),
 h("button",{onclick:()=>{if(!temTreino(pick(D,FF))){alert("Esta ficha ainda está vazia.");return}if(!confirm("Começar um novo ciclo? A ficha atual é guardada no histórico e você edita uma cópia."))return;save();arquivar(atual());atual().ficha.inicio=hoje();atual().ficha.reavaliacao="";zeraTreino(atual());if(tudo())msg("Novo ciclo criado.")}},"Novo ciclo"),
-h("button",{onclick:()=>{if(!confirm("Excluir "+nomeDe(atual())+" com histórico, presenças, pagamentos, cargas, avaliações e saúde? Não dá para desfazer."))return;DB.alunos=DB.alunos.filter(x=>x.id!==DB.ativo);if(!DB.alunos.length)DB.alunos.push(novoAluno());DB.ativo=DB.alunos[0].id;limparRascunhos();if(tudo())[KEYDB,KEYANT].forEach(k=>localStorage.removeItem(k+"_antes"))}},"Excluir aluno")),
-h("div",{class:"row"},h("button",{onclick:linkAnamnese},"Link de anamnese"),h("button",{onclick:importarAnamnese},"Importar anamnese")),
+h("button",{onclick:()=>{if(!confirm("Excluir "+nomeDe(atual())+" com histórico, presenças, pagamentos, cargas, avaliações e saúde? Não dá para desfazer."))return;DB.alunos=DB.alunos.filter(x=>x.id!==DB.ativo);if(!DB.alunos.length)DB.alunos.push(novoAluno());DB.ativo=DB.alunos[0].id;limparRascunhos();vista="alunos";if(tudo())[KEYDB,KEYANT].forEach(k=>localStorage.removeItem(k+"_antes"))}},"Excluir aluno"),h("button",{onclick:saveFile},"Salvar só esta ficha")),
 h("label",{style:"margin-top:12px"},"Fichas anteriores deste aluno"),
 a.historico.length?a.historico.map(v=>linha(dmy(v.data)+" · "+v.ficha.days.map(d=>d.nome).join(", "),
 h("button",{onclick:()=>{if(!confirm("Voltar a esta ficha? A atual vai para o histórico."))return;save();const x=atual();arquivar(x);x.ficha={...copia(v.ficha),cliente:x.ficha.cliente,inicio:x.ficha.inicio,reavaliacao:x.ficha.reavaliacao};zeraTreino(x);tudo()}},"Usar"),
-armBtn("Excluir",()=>{a.historico=a.historico.filter(y=>y.id!==v.id);persist();render()}))):h("div",{class:"hint"},"Nenhuma ainda. Use “Novo ciclo” quando for trocar o treino."),
-h("div",{class:"hint"},dias===null?"Você ainda não fez backup. Os dados existem só neste aparelho.":"Último backup: "+dmy(DB.backupEm)+(dias>=7?" (há "+dias+" dias, faça outro)":"")),
-h("div",{class:"row"},h("button",{onclick:backup},"Backup de tudo"),h("button",{onclick:saveFile},"Salvar só esta ficha"),temCopia()?h("button",{onclick:voltarRestauracao},"Desfazer restauração"):null))}
+armBtn("Excluir",()=>{a.historico=a.historico.filter(y=>y.id!==v.id);persist();render()}))):h("div",{class:"hint"},"Nenhuma ainda. Use “Novo ciclo” quando for trocar o treino."))}
+function novoDaLista(){save();sub="treino";vista="fichas";const livre=DB.alunos.find(emBranco);if(livre){trocar(livre.id);render();msg("Escreva o nome do aluno em “Cliente”.")}else adicionar({...fichaDe(null),academia:D.academia||ACADEMIA_PADRAO});window.scrollTo(0,0)}
+let busca="";
+function telaAlunos(){const lista=DB.alunos.filter(a=>!emBranco(a)).sort((x,y)=>nomeDe(x).localeCompare(nomeDe(y),"pt-BR"));
+const sem=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const itens=lista.map(a=>{const dias=SEMANA.filter((d,i)=>a.dias[i]!==undefined).join(", ");
+const b=h("button",{type:"button",class:"item",onclick:()=>{sub="treino";vista="fichas";trocar(a.id);render();window.scrollTo(0,0)}},h("b",{},nomeDe(a)),h("small",{},(dias||"Sem dias marcados")+(restricoes(a).length?" · ⚠ saúde":"")));b.dataset.nome=sem(nomeDe(a));return b});
+const nada=h("div",{class:"hint"},lista.length?"Nenhum aluno com esse nome.":"Nenhum aluno ainda. Toque em “＋ Novo aluno”.");
+const filtra=()=>{const t=sem(busca.trim());let n=0;itens.forEach(b=>{b.hidden=!b.dataset.nome.includes(t);if(!b.hidden)n++});nada.hidden=n>0};
+const campo=h("input",{type:"search",placeholder:"Buscar aluno","aria-label":"Buscar aluno"});campo.value=busca;campo.oninput=()=>{busca=campo.value;filtra()};filtra();
+return[h("div",{class:"card painel"},h("h2",{},"Alunos ("+lista.length+")"),h("div",{class:"row"},h("button",{class:"pri",onclick:novoDaLista},"＋ Novo aluno")),lista.length>5?campo:null,h("div",{class:"lista-al"},itens),nada),
+h("div",{class:"card painel"},h("h2",{},"Anamnese"),h("div",{class:"row"},h("button",{onclick:linkAnamnese},"Link de anamnese"),h("button",{onclick:importarAnamnese},"Importar anamnese")))]}
+const SUBS=[["treino","Treino"],["saude","Saúde"],["evolucao","Evolução"],["agenda","Agenda"]];
+function telaAluno(ap){const a=atual();
+const topo=h("div",{class:"aluno-topo"},h("div",{class:"row"},h("button",{type:"button",onclick:()=>ir("alunos")},"‹ Alunos"),h("h2",{id:"nome-al"},nomeDe(a))),
+h("div",{class:"abas-al",role:"tablist"},SUBS.map(([k,t])=>h("button",{type:"button",role:"tab","aria-selected":String(sub===k),class:sub===k?"ativa":"",onclick:()=>{sub=k;render();window.scrollTo(0,0)}},t+(k==="saude"&&restricoes(a).length?" ⚠":"")))));
+const fixo=id=>{abertos[id]=true};
+let k;
+if(sub==="saude"){fixo("saude");k=[cardSaude(),h("div",{class:"card painel"},h("div",{class:"row"},h("button",{onclick:linkAnamnese},"Link de anamnese"),h("button",{onclick:importarAnamnese},"Importar anamnese")))]}
+else if(sub==="evolucao"){fixo("cargas");fixo("aval");k=[cardCargas(),cardAvaliacao()]}
+else if(sub==="agenda"){fixo("agenda");k=[cardAgenda()]}
+else k=[h("div",{class:"row",style:"margin-bottom:10px"},h("button",{class:"pri",onclick:telaExportar},"Exportar PDF")),cardAlunos(),cardModelos()];
+return[topo,h("div",{id:"alerta"},alertaSaude(a)),...k]}
 function cardModelos(){const n=h("input",{type:"text",maxlength:80,placeholder:"Nome do modelo, ex.: Hipertrofia iniciante","aria-label":"Nome do modelo"});
 return card("modelos","Modelos de treino ("+DB.modelos.length+")",h("div",{class:"row"},n),
 h("div",{class:"row"},h("button",{onclick:()=>{if(!n.value.trim()){alert("Dê um nome ao modelo.");return}if(!D.days.some(d=>d.exs.length)){alert("Adicione exercícios antes de salvar o modelo.");return}const nome=n.value.trim(),ja=DB.modelos.find(m=>m.nome.toLowerCase()===nome.toLowerCase());if(ja&&!confirm("Já existe o modelo "+ja.nome+". Substituir?"))return;if(ja)ja.days=copia(D.days);else DB.modelos.push({id:uid(),nome,days:copia(D.days)});const ok=save();render();if(ok)msg("Modelo salvo.")}},"Salvar estes treinos como modelo")),
@@ -525,7 +548,7 @@ h("div",{class:"hint"},temShare?"Para enviar ao aluno: Compartilhar → WhatsApp
 h("div",{class:"row"},h("button",{type:"button",onclick:imprimirFicha},"Imprimir (modelo antigo)"),h("button",{type:"button",onclick:fecharModal},"Fechar")));
 if(!temShare)baixar.className="pri";
 gerar()}
-let vista="hoje",diaVisto=hoje(),cargasDe="",exVisto="",compA="",compB="";
+let vista="hoje",sub="treino",diaVisto=hoje(),cargasDe="",exVisto="",compA="",compB="";
 const rascunho={};
 try{Object.assign(rascunho,JSON.parse(sessionStorage.getItem("ficha_rascunho")))}catch(e){}
 const guardarRascunho=()=>{try{sessionStorage.setItem("ficha_rascunho",JSON.stringify(rascunho))}catch(e){}};
@@ -619,7 +642,7 @@ a.presencas.unshift({id:uid(),data:hoje(),treino:dias[i].nome,idx:i,antes:a.prox
 if(status==="veio"){a.prox=(i+1)%dias.length;if(a.cob.tipo==="pacote"){a.cob.saldo--;a.presencas[0].descontou=true}}gravar()}
 function desfazer(a){if(virou())return;const r=presencaHoje(a);if(!r)return;if(r.descontou)a.cob.saldo++;a.prox=r.antes;a.presencas=a.presencas.filter(x=>x!==r);gravar()}
 function descontarFalta(a){if(virou())return;const r=presencaHoje(a);if(!r||r.status!=="faltou"||a.cob.tipo!=="pacote")return;r.descontou=!r.descontou;a.cob.saldo+=r.descontou?-1:1;gravar()}
-function receber(a){const c=a.cob;if(!c.tipo||!c.valor){alert("Preencha o tipo de cobrança e o valor em “Agenda e cobrança”.");return}
+function receber(a){const c=a.cob;if(!c.tipo||!c.valor){alert("Preencha o tipo de cobrança e o valor na aba “Agenda” do aluno.");return}
 if(c.tipo==="pacote"&&!c.porPacote){alert("Informe quantas aulas tem o pacote.");return}
 if(!confirm("Registrar "+reais(c.valor)+" recebido hoje de "+nomeDe(a)+"?"))return;
 const g={id:uid(),data:hoje(),valor:c.valor,venc:"",dia:0,gerado:"",aulas:0};
@@ -628,12 +651,12 @@ a.pagamentos.unshift(g);mesPainel="";if(gravar())msg("Pagamento registrado.")}
 function estornar(a){const g=a.pagamentos.shift();if(!g)return;if(g.aulas)a.cob.saldo-=g.aulas;else if(a.cob.venc===g.gerado){a.cob.venc=g.venc;a.cob.dia=g.dia}gravar()}
 function zap(a,tipo,dados){const falta=t=>h("button",{class:"noprint",onclick:()=>alert(t)},"WhatsApp");
 const cru=a.zap.trim(),fora=cru.startsWith("+");let n=cru.replace(/\D/g,"");if(!fora)n=n.replace(/^0+/,"");
-if(fora?n.length<(n.startsWith("55")?12:8):n.length<10)return falta("Cadastre o WhatsApp deste aluno, com DDD, em “Agenda e cobrança”.");
+if(fora?n.length<(n.startsWith("55")?12:8):n.length<10)return falta("Cadastre o WhatsApp deste aluno, com DDD, na aba “Agenda” do aluno.");
 if(!fora&&n.length<=11)n="55"+n;
-if(tipo==="pag"&&!a.cob.valor)return falta("Preencha o valor da mensalidade em “Agenda e cobrança”.");
+if(tipo==="pag"&&!a.cob.valor)return falta("Preencha o valor da mensalidade na aba “Agenda” do aluno.");
 const monta=()=>{const v={nome:nomeDe(a).split(" ")[0],...dados},t=DB.textos[tipo].replace(/\{(\w+)\}/g,(m,k)=>v[k]===undefined?m:v[k]);return "https://wa.me/"+n+"?text="+encodeURIComponent(t)};
 return h("a",{class:"zap",href:monta(),target:"_blank",rel:"noopener",onclick:e=>{e.currentTarget.href=monta()}},"WhatsApp")}
-const abrirAluno=id=>{vista="fichas";abertos.agenda=true;trocar(id);const c=document.getElementById("c-agenda");if(c)c.scrollIntoView()};
+const abrirAluno=id=>{vista="fichas";sub="agenda";trocar(id);render();window.scrollTo(0,0)};
 const nomeBtn=a=>h("button",{class:"nome",onclick:()=>abrirAluno(a.id)},nomeDe(a));
 function avisos(){const r=[];DB.alunos.forEach(a=>{const f=fichaDoAluno(a),c=a.cob;
 if(f.reavaliacao){const d=emDias(f.reavaliacao);if(d<=7)r.push({d,a,t:"Reavaliação "+(d<0?"vencida em ":d===0?"hoje, ":"em ")+dmy(f.reavaliacao),z:["reaval",{data:dmy(f.reavaliacao)}]})}
@@ -660,9 +683,9 @@ const quadros=h("div",{class:"numeros"},num(doDia.length,doDia.length===1?"aluno
 const passo=(n,t,d,f)=>h("button",{type:"button",onclick:f},h("i",{},String(n)),h("span",{},t,h("small",{},d)));
 const inicio=h("div",{class:"card painel passos",id:"c-hoje"},h("h2",{},"Vamos começar"),h("div",{class:"hint"},"Três passos para o primeiro aluno."),
 passo(1,"Enviar a anamnese","O aluno responde pelo celular.",linkAnamnese),
-passo(2,"Montar a ficha","Nome do aluno e treinos.",()=>{ir("fichas");document.getElementById("sheet").scrollIntoView()}),
-passo(3,"Marcar os dias","Agenda e cobrança.",()=>{abertos.agenda=true;ir("fichas");document.getElementById("c-agenda")?.scrollIntoView()}));
-return[quadros,lembrete,novo&&!doDia.length?inicio:h("div",{class:"card painel",id:"c-hoje"},h("h2",{},"Hoje · "+SEMANA[dia]+", "+dmy(hoje())),doDia.length?doDia.map(linhaDia):h("div",{class:"hint"},"Nenhum aluno para hoje. Marque os dias de cada um em Fichas → Agenda e cobrança."),
+passo(2,"Montar a ficha","Nome do aluno e treinos.",()=>{sub="treino";ir("fichas");document.getElementById("sheet").scrollIntoView()}),
+passo(3,"Marcar os dias","Agenda e cobrança.",()=>{sub="agenda";ir("fichas")}));
+return[quadros,lembrete,novo&&!doDia.length?inicio:h("div",{class:"card painel",id:"c-hoje"},h("h2",{},"Hoje · "+SEMANA[dia]+", "+dmy(hoje())),doDia.length?doDia.map(linhaDia):h("div",{class:"hint"},"Nenhum aluno para hoje. Marque os dias de cada um em Alunos → toque no nome → Agenda."),
 fora.length?h("div",{class:"row"},mais,h("button",{onclick:()=>{const id=mais.value;if(virou())return;DB.extras.ids.push(id);gravar()}},"Adicionar aluno hoje")):null),
 novo&&!av.length?"":h("div",{class:"card painel",id:"c-avisos"},h("h2",{},"Avisos ("+av.length+")"),av.length?av.map(v=>h("div",{class:"aluno"},h("div",{class:"row"},nomeBtn(v.a),h("span",{},v.t)),h("div",{class:"row"},v.pagar?h("button",{onclick:()=>receber(v.a)},"Recebi"):null,zap(v.a,...v.z)))):h("div",{class:"hint"},"Nada vencendo nos próximos 7 dias.")),
 card("textos","Mensagens do WhatsApp",campos.map(([k,l])=>{const t=h("textarea",{rows:3,maxlength:500,"aria-label":l});t.value=DB.textos[k];t.oninput=()=>{DB.textos[k]=t.value.trim()?t.value:TEXTOS[k];persist()};t.onchange=()=>{t.value=DB.textos[k]=t.value.trim()||TEXTOS[k];persist()};return h("div",{style:"margin-top:8px"},h("label",{},l),t)}))]}
@@ -744,7 +767,7 @@ e.rev=rev;e.base=await impressao(conteudo(DB));delete e.pend;
 {const m=marcas();for(const id in m)if(m[id]===1)delete m[id];marcar_cx(m)}gravaEst(e);render();msg("Dados atualizados com o que veio da nuvem.");emDia();return true}
 function guardarOutra(texto){try{localStorage.setItem(KEYDB+"_antes",texto);return true}catch(x){return confirm("Não há espaço para guardar uma cópia da outra versão. Continuar mesmo assim?")}}
 function perguntarConflito(n,r){const fim=esc=>{fecharModal();if(esc)sincronizar({escolha:esc,rev:n.rev});else{conflitoAdiado=true;statusNuvem("Há um conflito. Toque em “Sincronizar agora”.")}};
-modal("Os dados estão diferentes",h("div",{class:"hint"},"Este aparelho e a nuvem mudaram. Escolha qual versão vale. A outra fica guardada: Fichas → Alunos → Desfazer restauração."),
+modal("Os dados estão diferentes",h("div",{class:"hint"},"Este aparelho e a nuvem mudaram. Escolha qual versão vale. A outra fica guardada: Ajustes → Desfazer restauração."),
 h("p",{},"Este aparelho: "+DB.alunos.filter(a=>!emBranco(a)).length+" aluno(s)."),h("p",{},"Nuvem: "+r.alunos.filter(a=>!emBranco(a)).length+" aluno(s), gravada em "+new Date(n.quando).toLocaleString("pt-BR")+" pelo "+(n.aparelho==="celular"?"celular":"computador")+"."),
 h("div",{class:"row"},h("button",{onclick:()=>fim("nuvem")},"Ficar com a nuvem"),semDados(DB)?null:h("button",{onclick:()=>fim("local")},"Ficar com este aparelho"),h("button",{onclick:()=>fim()},"Decidir depois")))}
 async function passo(op){const e=est();if(!e)return;const manual=op===true||!!(op&&op.escolha);
@@ -829,35 +852,34 @@ function pintaCaixa(){const d=document.getElementById("cx");if(!d)return;d.textC
 d.append(h("div",{class:"card painel"},h("h2",{},"Anamneses recebidas ("+l.length+")"),l.map(o=>h("div",{class:"aluno"},h("div",{class:"row"},h("b",{},o.x?o.x.nome:"Resposta que não abre"),o.quando?h("span",{class:"hint"},new Date(o.quando).toLocaleString("pt-BR")):null),
 h("div",{class:"row"},o.x?h("button",{onclick:()=>modal("Resposta de "+o.x.nome,h("div",{class:"dados",style:"white-space:pre-wrap;overflow-wrap:anywhere"},o.texto),h("div",{class:"row"},h("button",{type:"button",onclick:fecharModal},"Fechar")))},"Ver"):null,
 o.x?h("button",{class:"pri",onclick:()=>guardarAnamnese(o.x,()=>{const n=marcas();n[o.id]=1;marcar_cx(n);pintaCaixa()})},"Importar"):null,h("button",{onclick:()=>descartar(o.id)},"Descartar"))))))}
-const ICONES={hoje:'<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>',fichas:'<path d="M2 9v6M5 6v12M19 6v12M22 9v6M5 12h14"/>',painel:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',ajustes:'<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0M16 4v4M8 10v4M18 16v4"/>'};
+const ICONES={hoje:'<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>',alunos:'<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 4a4 4 0 0 1 0 7M18 15a6 6 0 0 1 4 5v1"/>',painel:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',ajustes:'<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0M16 4v4M8 10v4M18 16v4"/>'};
 function ir(v){vista=v;if(!ilegivel)msg("");render();window.scrollTo(0,0)}
 function pintaChip(){const c=document.getElementById("chip"),e=NUVEM.banco&&est();c.hidden=!e;c.textContent=e?"☁ "+(nuvemTexto||"Sincronização ligada"):"";c.onclick=()=>ir("ajustes")}
 function saudacao(){const hr=new Date().getHours(),nome=((DB.perfil&&DB.perfil.personal)||PERSONAL_PADRAO).trim().split(" ")[0];
 document.getElementById("ola").textContent=(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+(nome?", "+nome:"");
 document.getElementById("data-hoje").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}
 function pintaTopo(){saudacao();
-const nav=document.getElementById("nav");nav.textContent="";[["hoje","Hoje"],["fichas","Fichas"],["painel","Painel"],["ajustes","Ajustes"]].forEach(([id,t])=>{const i=h("span",{"aria-hidden":"true"});i.innerHTML='<svg viewBox="0 0 24 24">'+ICONES[id]+'</svg>';
-nav.append(h("button",{type:"button",class:vista===id?"ativa":"",...(vista===id?{"aria-current":"page"}:{}),onclick:()=>ir(id)},i,t))});pintaChip()}
+const nav=document.getElementById("nav");nav.textContent="";[["hoje","Hoje"],["alunos","Alunos"],["painel","Painel"],["ajustes","Ajustes"]].forEach(([id,t])=>{const i=h("span",{"aria-hidden":"true"});i.innerHTML='<svg viewBox="0 0 24 24">'+ICONES[id]+'</svg>';
+nav.append(h("button",{type:"button",class:vista===id||(id==="alunos"&&vista==="fichas")?"ativa":"",...(vista===id||(id==="alunos"&&vista==="fichas")?{"aria-current":"page"}:{}),onclick:()=>ir(id)},i,t))});pintaChip()}
 /* fora do render: o seletor de arquivos continua valendo se a tela for refeita enquanto ele está aberto */
 const fi=h("input",{type:"file",accept:".json,application/json",style:"display:none"});fi.onchange=()=>{openFile(fi.files[0]);fi.value=""};document.body.append(fi);
 function telaAjustes(){return[cardNuvem(),h("div",{class:"card painel"},h("h2",{},"Cópia de segurança"),h("div",{class:"hint"},DB.backupEm?"Último backup: "+dmy(DB.backupEm):"Você ainda não fez backup."),
-h("div",{class:"row"},h("button",{class:"pri",onclick:backup},"Backup de tudo"),h("button",{onclick:()=>fi.click()},"Abrir arquivo"))),h("a",{href:"guia.html",class:"guia noprint"},"Guia de uso")].filter(Boolean)}
+h("div",{class:"row"},h("button",{class:"pri",onclick:backup},"Backup de tudo"),h("button",{onclick:()=>fi.click()},"Abrir arquivo"),temCopia()?h("button",{onclick:voltarRestauracao},"Desfazer restauração"):null)),h("a",{href:"guia.html",class:"guia noprint"},"Guia de uso")].filter(Boolean)}
 function render(){
 document.body.classList.remove("imp-aval");
 const bar=document.getElementById("bar");bar.textContent="";
-if(vista==="fichas")bar.append(h("button",{class:"pri",onclick:telaExportar},"Exportar PDF"));
 pintaTopo();
 const pr=h("div",{class:"row"},Object.keys(PRE).map(n=>h("button",{onclick:()=>{D.theme={...PRE[n]};save();render()}},n)));
 const cg=h("div",{class:"cgrid"},Object.keys(TL).map(k=>{const c=h("input",{type:"color","aria-label":TL[k]});c.value=D.theme[k];c.oninput=()=>{D.theme[k]=c.value;applyTheme();save()};return h("div",{},h("label",{},TL[k]),c)}));
 const logoRow=(k,nome)=>{const f=h("input",{type:"file",accept:"image/*",style:"display:none"});f.onchange=()=>{setLogoFile(f.files[0],k);f.value=""};
 return h("div",{class:"row"},h("button",{onclick:()=>f.click()},(D[k]?"Trocar":"Incluir")+" logo "+nome),f,D[k]?h("button",{onclick:()=>{D[k]="";if(k==="logo")D.semLogo=true;save();render()}},"Remover logo "+nome):null)};
 const rg=h("input",{type:"range",min:30,max:200,step:5,style:"flex:1;min-width:140px"});rg.value=D.logoh;rg.oninput=()=>{D.logoh=+rg.value;setLogo();save()};
-const ap=card("aparencia","Aparência e logomarca",h("label",{},"Esquemas prontos"),pr,cg,h("div",{class:"hint"},"Se o texto da faixa ou do cabeçalho ficar ilegível sobre o fundo, ele é trocado por preto ou branco."),
+const ap=card("aparencia","Aparência e logomarca",h("label",{},"Esquemas prontos"),pr,cg,h("div",{class:"hint"},"Se o texto da faixa ou do cabeçalho ficar ilegível sobre o fundo, ele é trocado por preto ou branco. Para ver o resultado, abra um aluno em Treino."),
 logoRow("logo","do personal"),logoRow("logo2","da academia"),
 D.logo||D.logo2?h("div",{class:"row"},h("label",{style:"margin:0"},"Altura das logos"),rg):null);
 listas();
-const cards=document.getElementById("cards");cards.textContent="";if(vista==="hoje")cards.append(h("div",{id:"cx"}),...telaHoje());else if(vista==="painel")cards.append(...telaPainel());else if(vista==="ajustes")cards.append(...telaAjustes());else cards.append(h("div",{id:"alerta"},alertaSaude(atual())),cardAlunos(),cardAgenda(),cardSaude(),cardCargas(),cardAvaliacao(),cardModelos(),cardBib(),ap);
-const sh=document.getElementById("sheet");sh.textContent="";sh.classList.toggle("oculta",vista!=="fichas");
+const cards=document.getElementById("cards");cards.textContent="";if(vista==="hoje")cards.append(h("div",{id:"cx"}),...telaHoje());else if(vista==="painel")cards.append(...telaPainel());else if(vista==="ajustes")cards.append(...telaAjustes(),cardBib(),ap);else if(vista==="alunos")cards.append(...telaAlunos());else cards.append(...telaAluno());
+const sh=document.getElementById("sheet");sh.textContent="";sh.classList.toggle("oculta",vista!=="fichas"||sub!=="treino");
 logoEl=h("img",{alt:"Logo do personal"});logo2El=h("img",{alt:"Logo da academia"});
 sh.append(h("div",{class:"band"},logoEl,h("div",{class:"tt"},h("h1",{},"FICHA DE TREINO"),h("span",{},"Musculação")),logo2El),
 h("div",{class:"fields"},fld("Cliente","cliente",{type:"text",placeholder:"Nome do cliente"}),fld("Personal / professor","personal",{type:"text",placeholder:"Nome do personal"}),fld("CREF","cref",{type:"text"}),fld("Academia","academia",{type:"text"}),fld("Objetivo","objetivo",{type:"text"}),fld("Início","inicio",{type:"date"}),fld("Reavaliação","reavaliacao",{type:"date"}),fld("Observações gerais","obs",{type:"textarea",rows:4},true)));
