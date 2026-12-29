@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111827">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -75,8 +75,30 @@ a.zap{font-weight:600;font-size:14px;padding:9px 14px;border-radius:8px;border:1
 .dia{display:flex;gap:6px;align-items:center}.dia span{width:32px}.dia input[type=time]{flex:1}
 .dia input[type=checkbox]{width:20px;height:20px}
 #rel{display:none}
-#marca{display:block;height:120px;max-width:80%;object-fit:contain;margin:0 auto 10px;background:#fff;border-radius:12px;padding:6px}
-#modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.6);align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}
+#topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(135deg,#0b0b0d,#1d1a12);color:#fff;border-radius:16px;border-bottom:3px solid #d4a63c;padding:14px;margin-bottom:12px}
+#marca{display:block;height:72px;width:72px;object-fit:contain;background:#fff;border-radius:14px;padding:4px}
+.ola{flex:1;min-width:150px}.ola b{display:block;font-size:20px;color:#f0c864}.ola span{font-size:13px;color:#d4d4d8}
+#chip{flex-basis:100%;text-align:left;font-size:12px;padding:6px 10px;border-radius:999px;background:#27272a;border-color:#3f3f46;color:#e4e4e7}
+#chip[hidden]{display:none}
+.bar:empty,#msg:empty{display:none}
+.wrap{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;background:#0b0b0d;border-top:2px solid #d4a63c;padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+#nav button{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:#a1a1aa;font-size:12px;padding:6px 2px}
+#nav button.ativa{color:#f0c864}
+#nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* menu some só com o teclado aberto; caixas, cores, datas e controles não abrem teclado */
+@media(max-width:700px),(max-height:500px){body:has(input:not([type=checkbox],[type=color],[type=range],[type=file],[type=date],[type=time]):focus,textarea:focus) #nav{display:none}}
+/* abaixo de 16px o iPhone aproxima a tela ao digitar e tira o menu do lugar */
+@media screen and (pointer:coarse){input:not([type=checkbox]),select,textarea{font-size:16px!important}}
+.numeros{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;margin-bottom:10px}
+.numeros button{display:block;background:#fff;border:1px solid var(--line);border-top:3px solid #d4a63c;border-radius:12px;padding:10px 6px;text-align:center}
+.numeros b{display:block;font-size:clamp(14px,4.4vw,20px);white-space:nowrap}.numeros span{font-size:11px;color:var(--mut);font-weight:600}
+.lembrete{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#fffbeb;border:1px solid #e9d8a6;border-radius:10px;padding:6px 6px 6px 12px;margin-bottom:10px;font-size:13px}
+.lembrete button{font-size:13px;padding:6px 10px;white-space:nowrap}
+.passos button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-top:8px;padding:12px}
+.passos i{flex:none;width:28px;height:28px;border-radius:50%;background:#0b0b0d;color:#f0c864;font-style:normal;display:flex;align-items:center;justify-content:center}
+.passos small{display:block;font-weight:400;color:var(--mut)}
+#modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.6);align-items:flex-start;justify-content:center;padding:max(40px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto}
 #modal .caixa{background:#fff;color:#111827;border-radius:12px;padding:16px;width:100%;max-width:360px}
 #modal h2{margin:0 0 8px;font-size:18px}
 #modal input[type=email],#modal input[type=password],#modal input[type=text]{width:100%;box-sizing:border-box;font-size:16px;padding:8px;border:1px solid #9ca3af;border-radius:8px;background:#fff;color:#111827}
@@ -148,9 +170,10 @@ table{min-width:0}
 </head>
 <body>
 <div class="wrap">
-<img id="marca" class="noprint" alt="Logo do personal">
+<header id="topo" class="noprint"><img id="marca" alt="Logo do personal"><div class="ola"><b id="ola"></b><span id="data-hoje"></span></div><button type="button" id="chip" hidden></button></header>
 <div class="bar noprint" id="bar"></div>
-<div class="hint noprint" id="msg">Dados salvos somente neste aparelho. Para o PDF: toque em Exportar PDF e, na janela de impressão, escolha “Salvar como PDF”.</div>
+<div class="hint noprint" id="msg" role="status"></div>
+<nav id="nav" class="noprint" aria-label="Menu"></nav>
 <div class="noprint erro" id="erro" role="alert" style="display:none"></div>
 <div class="noprint" id="cards"></div>
 <div class="sheet" id="sheet"></div>
@@ -249,13 +272,13 @@ function lido(){try{return localStorage.getItem(KEYDB)||localStorage.getItem(KEY
 function recarregar(){const meu=DB.ativo;DB=loadDB();if(DB.alunos.some(a=>a.id===meu))DB.ativo=meu;montaD();render()}
 function persist(){if(bloqueado){aviso("Os dados salvos estão ilegíveis e não há espaço para copiá-los. Nada será gravado até você restaurar um backup.");return false}
 if(lido()!==ultimo){recarregar();msg("Os dados mudaram em outra aba. Recarreguei: confira e refaça a última alteração.");return false}
-try{const t=ser(DB);try{localStorage.setItem(KEYDB,t)}catch(e){localStorage.removeItem(KEYDB+"_antes");localStorage.setItem(KEYDB,t)}ultimo=t;aviso("");agendarSync();return true}catch(e){msg("");aviso("ATENÇÃO: não foi possível salvar neste aparelho (armazenamento cheio?). Toque em Backup agora para não perder os dados.");return false}}
+try{const t=ser(DB);try{localStorage.setItem(KEYDB,t)}catch(e){localStorage.removeItem(KEYDB+"_antes");localStorage.setItem(KEYDB,t)}ultimo=t;aviso("");agendarSync();return true}catch(e){msg("");aviso("ATENÇÃO: não foi possível salvar neste aparelho (armazenamento cheio?). Vá em Ajustes e toque em “Backup de tudo” agora para não perder os dados.");return false}}
 const atual=()=>DB.alunos.find(a=>a.id===DB.ativo);
 const montaD=()=>{D={...copia(DB.perfil),...copia(atual().ficha)}};
 let DB=loadDB(),D,newEx=null,logoEl=null,logo2El=null;
 const abertos={alunos:true};
 montaD();persist();
-if(ilegivel&&!bloqueado)msg("Não consegui ler os dados salvos. Restaure o último backup em “Abrir arquivo”.");
+if(ilegivel&&!bloqueado)msg("Não consegui ler os dados salvos. Restaure o último backup em Ajustes → “Abrir arquivo”.");
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if(navigator.standalone===false)msg("Use sempre o mesmo lugar, de preferência o ícone da Tela de Início: o Safari e o ícone guardam dados separados.");
 function save(){atual().ficha=pick(D,FF);DB.perfil=pick(D,PF);return persist()}
@@ -294,13 +317,13 @@ return JSON.stringify({tipo:"backup-fichas-protegido",v:1,iter:ITER,sal:b64(sal)
 async function decifrar(x,senha){if(x.v!==1||!Number.isInteger(x.iter)||x.iter<1e5||x.iter>2e6||![x.sal,x.iv,x.dados].every(v=>typeof v==="string"&&v))throw new Error("formato");
 const d=await crypto.subtle.decrypt({name:"AES-GCM",iv:deb64(x.iv)},await chave(senha,deb64(x.sal),x.iter),deb64(x.dados));
 return JSON.parse(new TextDecoder().decode(d))}
-const fundo=v=>["bar","cards","sheet"].forEach(i=>document.getElementById(i).inert=v);
+const fundo=v=>["topo","nav","bar","cards","sheet"].forEach(i=>document.getElementById(i).inert=v);
 function fecharModal(){fundo(false);const m=document.getElementById("modal");m.textContent="";m.style.display="none"}
 function modal(titulo,...k){const m=document.getElementById("modal");m.textContent="";fundo(true);m.style.display="flex";m.append(h("div",{class:"caixa"},h("h2",{},titulo),...k))}
 function campoSenha(rotulo,auto){return h("input",{type:"password","aria-label":rotulo,autocomplete:auto,autocapitalize:"off",autocorrect:"off",spellcheck:"false"})}
 const mostrar=(...campos)=>{const c=h("input",{type:"checkbox","aria-label":"Mostrar senha"});c.onchange=()=>campos.forEach(i=>i.type=c.checked?"text":"password");return h("label",{class:"mostrar"},c," Mostrar senha")};
 function backup(){save();
-if(bloqueado||(DB.alunos.every(emBranco)&&!DB.modelos.length&&!DB.bib.ex.length&&!DB.bib.frases.length)){alert("Não há dados para salvar neste aparelho, então nenhum arquivo foi criado. Se você esperava ver seus alunos, abra o app pelo ícone da Tela de Início ou restaure um backup em “Abrir arquivo”.");return}
+if(bloqueado||(DB.alunos.every(emBranco)&&!DB.modelos.length&&!DB.bib.ex.length&&!DB.bib.frases.length)){alert("Não há dados para salvar neste aparelho, então nenhum arquivo foi criado. Se você esperava ver seus alunos, abra o app pelo ícone da Tela de Início ou restaure um backup em Ajustes → “Abrir arquivo”.");return}
 if(!(window.crypto&&crypto.subtle)){alert("Este navegador não permite criar o backup protegido. Abra o app pelo endereço https.");return}
 const s1=campoSenha("Senha do backup","off"),s2=campoSenha("Repita a senha","off"),erro=h("div",{class:"erro",role:"alert"}),ok=h("button",{class:"pri",type:"submit"},"Preparar backup");
 erro.style.display="none";const falha=t=>{erro.textContent=t;erro.style.display="block";ok.disabled=false;ok.textContent="Preparar backup"};
@@ -354,7 +377,7 @@ const temCopia=()=>{try{return!!localStorage.getItem(KEYDB+"_antes")}catch(e){re
 const KEYMZ="ficha_meu_zap";
 const soZap=t=>{const cru=String(t).trim();let n=cru.replace(/\D/g,"");if(!cru.startsWith("+")){n=n.replace(/^0+/,"");if(n.length===10||n.length===11)n="55"+n}return n};
 function linkAnamnese(){const num=h("input",{type:"text",inputmode:"tel","aria-label":"Seu WhatsApp",placeholder:"(11) 91234-5678",value:localStorage.getItem(KEYMZ)||""}),saida=h("div",{});
-const conta=NUVEM.banco?est():null;let direto="",aviso_=NUVEM.banco&&!conta?"Para receber as respostas direto no app, ligue a Sincronização. Por enquanto, elas chegam pelo WhatsApp.":"",preparando=!!conta;
+const conta=NUVEM.banco?est():null;let direto="",aviso_=NUVEM.banco&&!conta?"Para receber as respostas direto no app, ligue a Sincronização em Ajustes. Por enquanto, elas chegam pelo WhatsApp.":"",preparando=!!conta;
 const gera=()=>{const n=soZap(num.value);saida.textContent="";if(n.length<10){saida.append(h("div",{class:"hint"},"Digite o seu WhatsApp com DDD para criar o link."));return}
 try{localStorage.setItem(KEYMZ,num.value.trim())}catch(e){}
 if(preparando){saida.append(h("div",{class:"hint"},"Preparando o link..."));return}
@@ -556,7 +579,7 @@ const gravar=()=>{const ok=persist();render();return ok};
 const fichaDoAluno=a=>a.id===DB.ativo?D:a.ficha;
 const presencaHoje=a=>a.presencas.find(r=>r.data===hoje());
 function virou(){if(diaVisto===hoje())return false;if(diaVisto.slice(0,7)!==hoje().slice(0,7))mesPainel="";diaVisto=hoje();render();msg("O dia mudou. Confira a lista antes de marcar.");return true}
-setInterval(()=>{if(diaVisto!==hoje()&&!document.hidden)virou()},6e4);
+setInterval(()=>{if(document.hidden)return;saudacao();if(diaVisto!==hoje())virou()},6e4);
 function marcar(a,status,idx){if(virou()||presencaHoje(a))return;const dias=fichaDoAluno(a).days,i=idx%dias.length;
 a.presencas.unshift({id:uid(),data:hoje(),treino:dias[i].nome,idx:i,antes:a.prox,status,descontou:false});
 if(status==="veio"){a.prox=(i+1)%dias.length;if(a.cob.tipo==="pacote"){a.cob.saldo--;a.presencas[0].descontou=true}}gravar()}
@@ -594,14 +617,20 @@ r?h("div",{class:"row"},h("span",{},(r.status==="veio"?"✓ Veio · ":"✗ Falto
 :h("div",{class:"row"},esc,h("button",{class:"pri",onclick:()=>marcar(a,"veio",+esc.value)},"Veio"),h("button",{onclick:()=>marcar(a,"faltou",+esc.value)},"Faltou"),zap(a,"aula",{quando:"hoje"+(hora(a)?" às "+hora(a):"")}),DB.extras.ids.includes(a.id)&&a.dias[dia]===undefined?h("button",{onclick:()=>{if(virou())return;DB.extras.ids=DB.extras.ids.filter(i=>i!==a.id);gravar()}},"Remover de hoje"):null),
 h("div",{class:"row"},h("button",{onclick:()=>{cargasDe=cargasDe===a.id?"":a.id;render()}},cargasDe===a.id?"Fechar cargas":"Registrar cargas")),
 cargasDe===a.id?formCargas(a,r?treinoDe(a):+esc.value):null)};
-const fora=DB.alunos.filter(a=>!doDia.includes(a)),mais=h("select",{"aria-label":"Aluno para adicionar hoje"},fora.map(a=>h("option",{value:a.id},nomeDe(a))));
+const fora=DB.alunos.filter(a=>!doDia.includes(a)&&!emBranco(a)),novo=DB.alunos.every(emBranco),mais=h("select",{"aria-label":"Aluno para adicionar hoje"},fora.map(a=>h("option",{value:a.id},nomeDe(a))));
 const av=avisos(),mes=hoje().slice(0,7),total=DB.alunos.flatMap(a=>a.pagamentos).filter(g=>g.data.startsWith(mes)).reduce((t,g)=>t+g.valor,0);
 const campos=[["aula","Lembrete de aula ({nome}, {quando})"],["reaval","Reavaliação ({nome}, {data})"],["pag","Mensalidade ({nome}, {valor}, {data})"],["pacote","Pacote ({nome}, {aulas})"]];
-const dias=DB.backupEm?-emDias(DB.backupEm):null,lembrete=dias===null||dias>=7?h("div",{class:"card painel"},h("div",{},dias===null?"Você ainda não fez backup. Os dados existem só neste aparelho.":"Último backup há "+dias+" dias."),h("div",{class:"row"},h("button",{onclick:backup},"Backup de tudo"))):"";
-return[lembrete,h("div",{class:"card painel"},h("h2",{},"Hoje · "+SEMANA[dia]+", "+dmy(hoje())),doDia.length?doDia.map(linhaDia):h("div",{class:"hint"},"Nenhum aluno para hoje. Marque os dias de cada um em Fichas → Agenda e cobrança."),
+const dias=DB.backupEm?-emDias(DB.backupEm):null,lembrete=!semDados(DB)&&(dias===null||dias>=7)?h("div",{class:"lembrete"},h("span",{},dias===null?"Sem backup ainda.":"Último backup há "+dias+" dias."),h("button",{onclick:backup},"Fazer backup")):"";
+const num=(v,l,f)=>h("button",{type:"button",onclick:f},h("b",{},String(v)),h("span",{},l));
+const quadros=h("div",{class:"numeros"},num(doDia.length,doDia.length===1?"aluno hoje":"alunos hoje",()=>document.getElementById("c-hoje")?.scrollIntoView()),num(av.length,av.length===1?"aviso":"avisos",()=>(document.getElementById("c-avisos")||document.getElementById("c-hoje")).scrollIntoView()),num(reais(total),"recebido no mês",()=>{mesPainel="";ir("painel")}));
+const passo=(n,t,d,f)=>h("button",{type:"button",onclick:f},h("i",{},String(n)),h("span",{},t,h("small",{},d)));
+const inicio=h("div",{class:"card painel passos",id:"c-hoje"},h("h2",{},"Vamos começar"),h("div",{class:"hint"},"Três passos para o primeiro aluno."),
+passo(1,"Enviar a anamnese","O aluno responde pelo celular.",linkAnamnese),
+passo(2,"Montar a ficha","Nome do aluno e treinos.",()=>{ir("fichas");document.getElementById("sheet").scrollIntoView()}),
+passo(3,"Marcar os dias","Agenda e cobrança.",()=>{abertos.agenda=true;ir("fichas");document.getElementById("c-agenda")?.scrollIntoView()}));
+return[quadros,lembrete,novo&&!doDia.length?inicio:h("div",{class:"card painel",id:"c-hoje"},h("h2",{},"Hoje · "+SEMANA[dia]+", "+dmy(hoje())),doDia.length?doDia.map(linhaDia):h("div",{class:"hint"},"Nenhum aluno para hoje. Marque os dias de cada um em Fichas → Agenda e cobrança."),
 fora.length?h("div",{class:"row"},mais,h("button",{onclick:()=>{const id=mais.value;if(virou())return;DB.extras.ids.push(id);gravar()}},"Adicionar aluno hoje")):null),
-h("div",{class:"card painel"},h("h2",{},"Avisos ("+av.length+")"),av.length?av.map(v=>h("div",{class:"aluno"},h("div",{class:"row"},nomeBtn(v.a),h("span",{},v.t)),h("div",{class:"row"},v.pagar?h("button",{onclick:()=>receber(v.a)},"Recebi"):null,zap(v.a,...v.z)))):h("div",{class:"hint"},"Nada vencendo nos próximos 7 dias.")),
-h("div",{class:"card painel"},h("h2",{},"Recebido neste mês: "+reais(total))),
+novo&&!av.length?"":h("div",{class:"card painel",id:"c-avisos"},h("h2",{},"Avisos ("+av.length+")"),av.length?av.map(v=>h("div",{class:"aluno"},h("div",{class:"row"},nomeBtn(v.a),h("span",{},v.t)),h("div",{class:"row"},v.pagar?h("button",{onclick:()=>receber(v.a)},"Recebi"):null,zap(v.a,...v.z)))):h("div",{class:"hint"},"Nada vencendo nos próximos 7 dias.")),
 card("textos","Mensagens do WhatsApp",campos.map(([k,l])=>{const t=h("textarea",{rows:3,maxlength:500,"aria-label":l});t.value=DB.textos[k];t.oninput=()=>{DB.textos[k]=t.value.trim()?t.value:TEXTOS[k];persist()};t.onchange=()=>{t.value=DB.textos[k]=t.value.trim()||TEXTOS[k];persist()};return h("div",{style:"margin-top:8px"},h("label",{},l),t)}))]}
 let mesPainel="";
 const nomeMes=m=>["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][+m.slice(5)-1]+" de "+m.slice(0,4);
@@ -641,7 +670,7 @@ c.tipo==="pacote"?campo("Aulas restantes","number",c.saldo,v=>c.saldo=inteiro(v,
 c.tipo?h("div",{class:"row"},h("button",{class:"pri",onclick:()=>receber(a)},"Recebi")):null,
 a.pagamentos.length?[h("label",{style:"margin-top:12px"},"Pagamentos"),a.pagamentos.slice(0,12).map((g,i)=>linha(dmy(g.data)+" · "+reais(g.valor),i?null:armBtn("Desfazer",()=>estornar(a))))]:null,
 a.presencas.length?[h("label",{style:"margin-top:12px"},"Presenças: "+a.presencas.filter(r=>r.status==="veio").length+" · Faltas: "+a.presencas.filter(r=>r.status==="faltou").length),a.presencas.slice(0,12).map(r=>linha(dmy(r.data)+" · "+(r.status==="veio"?"Veio":"Faltou")+" · "+r.treino))]:null)}
-document.addEventListener("visibilitychange",()=>{if(document.hidden)return;if(lido()!==ultimo)recarregar();if(diaVisto!==hoje()){if(diaVisto.slice(0,7)!==hoje().slice(0,7))mesPainel="";diaVisto=hoje();render()}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;saudacao();if(lido()!==ultimo)recarregar();if(diaVisto!==hoje()){if(diaVisto.slice(0,7)!==hoje().slice(0,7))mesPainel="";diaVisto=hoje();render()}});
 /* ---------- sincronização entre aparelhos ---------- */
 const ESQUEMA=1;
 const gravaEst=e=>localStorage.setItem(KEYN,JSON.stringify(e));
@@ -654,7 +683,7 @@ const parte=d=>({alunos:d.alunos,perfil:d.perfil,modelos:d.modelos,bib:d.bib,tex
 const conteudo=d=>estavel(parte(cleanDB(copia(d))));
 const impressao=async t=>b64(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t))));
 const semDados=d=>d.alunos.every(emBranco)&&!d.modelos.length&&!d.bib.ex.length&&!d.bib.frases.length;
-function statusNuvem(t){nuvemTexto=t;const e=document.getElementById("nuvem-st");if(e)e.textContent=t}
+function statusNuvem(t){nuvemTexto=t;const e=document.getElementById("nuvem-st");if(e)e.textContent=t;pintaChip()}
 function agendarSync(){if(!NUVEM.banco||!est())return;clearTimeout(tSync);tSync=setTimeout(sincronizar,3000)}
 async function entrarConta(email,senha){const r=await fetch(NUVEM.login+"/accounts:signInWithPassword?key="+NUVEM.chave,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password:senha,returnSecureToken:true})});
 if(!r.ok)throw{login:true};const j=await r.json();sessao={uid:j.localId,id:j.idToken,exp:Date.now()+(+j.expiresIn||3600)*1000};return{uid:j.localId,refresh:j.refreshToken}}
@@ -764,12 +793,24 @@ function pintaCaixa(){const d=document.getElementById("cx");if(!d)return;d.textC
 d.append(h("div",{class:"card painel"},h("h2",{},"Anamneses recebidas ("+l.length+")"),l.map(o=>h("div",{class:"aluno"},h("div",{class:"row"},h("b",{},o.x?o.x.nome:"Resposta que não abre"),o.quando?h("span",{class:"hint"},new Date(o.quando).toLocaleString("pt-BR")):null),
 h("div",{class:"row"},o.x?h("button",{onclick:()=>modal("Resposta de "+o.x.nome,h("div",{class:"dados",style:"white-space:pre-wrap;overflow-wrap:anywhere"},o.texto),h("div",{class:"row"},h("button",{type:"button",onclick:fecharModal},"Fechar")))},"Ver"):null,
 o.x?h("button",{class:"pri",onclick:()=>guardarAnamnese(o.x,()=>{const n=marcas();n[o.id]=1;marcar_cx(n);pintaCaixa()})},"Importar"):null,h("button",{onclick:()=>descartar(o.id)},"Descartar"))))))}
+const ICONES={hoje:'<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>',fichas:'<path d="M2 9v6M5 6v12M19 6v12M22 9v6M5 12h14"/>',painel:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',ajustes:'<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0M16 4v4M8 10v4M18 16v4"/>'};
+function ir(v){vista=v;if(!ilegivel)msg("");render();window.scrollTo(0,0)}
+function pintaChip(){const c=document.getElementById("chip"),e=NUVEM.banco&&est();c.hidden=!e;c.textContent=e?"☁ "+(nuvemTexto||"Sincronização ligada"):"";c.onclick=()=>ir("ajustes")}
+function saudacao(){const hr=new Date().getHours(),nome=((DB.perfil&&DB.perfil.personal)||PERSONAL_PADRAO).trim().split(" ")[0];
+document.getElementById("ola").textContent=(hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite")+(nome?", "+nome:"");
+document.getElementById("data-hoje").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}
+function pintaTopo(){saudacao();
+const nav=document.getElementById("nav");nav.textContent="";[["hoje","Hoje"],["fichas","Fichas"],["painel","Painel"],["ajustes","Ajustes"]].forEach(([id,t])=>{const i=h("span",{"aria-hidden":"true"});i.innerHTML='<svg viewBox="0 0 24 24">'+ICONES[id]+'</svg>';
+nav.append(h("button",{type:"button",class:vista===id?"ativa":"",...(vista===id?{"aria-current":"page"}:{}),onclick:()=>ir(id)},i,t))});pintaChip()}
+/* fora do render: o seletor de arquivos continua valendo se a tela for refeita enquanto ele está aberto */
+const fi=h("input",{type:"file",accept:".json,application/json",style:"display:none"});fi.onchange=()=>{openFile(fi.files[0]);fi.value=""};document.body.append(fi);
+function telaAjustes(){return[cardNuvem(),h("div",{class:"card painel"},h("h2",{},"Cópia de segurança"),h("div",{class:"hint"},DB.backupEm?"Último backup: "+dmy(DB.backupEm):"Você ainda não fez backup."),
+h("div",{class:"row"},h("button",{class:"pri",onclick:backup},"Backup de tudo"),h("button",{onclick:()=>fi.click()},"Abrir arquivo"))),h("a",{href:"guia.html",class:"guia noprint"},"Guia de uso")].filter(Boolean)}
 function render(){
 document.body.classList.remove("imp-aval");
 const bar=document.getElementById("bar");bar.textContent="";
-const fi=h("input",{type:"file",accept:".json,application/json",style:"display:none"});fi.onchange=()=>{openFile(fi.files[0]);fi.value=""};
-const aba=(id,t)=>h("button",{class:vista===id?"aba ativa":"aba",onclick:()=>{vista=id;render();window.scrollTo(0,0)}},t);
-bar.append(aba("hoje","Hoje"),aba("fichas","Fichas"),aba("painel","Painel"),vista==="fichas"?h("button",{class:"pri",onclick:()=>{document.body.classList.remove("imp-aval");upd();applyTheme();window.print()}},"Exportar PDF"):"",h("button",{onclick:backup},"Backup"),h("button",{onclick:()=>fi.click()},"Abrir arquivo"),fi);
+if(vista==="fichas")bar.append(h("button",{class:"pri",onclick:()=>{document.body.classList.remove("imp-aval");upd();applyTheme();window.print()}},"Exportar PDF"));
+pintaTopo();
 const pr=h("div",{class:"row"},Object.keys(PRE).map(n=>h("button",{onclick:()=>{D.theme={...PRE[n]};save();render()}},n)));
 const cg=h("div",{class:"cgrid"},Object.keys(TL).map(k=>{const c=h("input",{type:"color","aria-label":TL[k]});c.value=D.theme[k];c.oninput=()=>{D.theme[k]=c.value;applyTheme();save()};return h("div",{},h("label",{},TL[k]),c)}));
 const logoRow=(k,nome)=>{const f=h("input",{type:"file",accept:"image/*",style:"display:none"});f.onchange=()=>{setLogoFile(f.files[0],k);f.value=""};
@@ -779,9 +820,7 @@ const ap=card("aparencia","Aparência e logomarca",h("label",{},"Esquemas pronto
 logoRow("logo","do personal"),logoRow("logo2","da academia"),
 D.logo||D.logo2?h("div",{class:"row"},h("label",{style:"margin:0"},"Altura das logos"),rg):null);
 listas();
-const cards=document.getElementById("cards");cards.textContent="";if(vista==="hoje")cards.append(h("div",{id:"cx"}),...telaHoje());else if(vista==="painel")cards.append(...telaPainel());else cards.append(h("div",{id:"alerta"},alertaSaude(atual())),cardAlunos(),cardAgenda(),cardSaude(),cardCargas(),cardAvaliacao(),cardModelos(),cardBib(),ap);
-const nv=cardNuvem();if(nv)cards.append(nv);
-cards.append(h("a",{href:"guia.html",class:"guia noprint"},"Guia de uso"));
+const cards=document.getElementById("cards");cards.textContent="";if(vista==="hoje")cards.append(h("div",{id:"cx"}),...telaHoje());else if(vista==="painel")cards.append(...telaPainel());else if(vista==="ajustes")cards.append(...telaAjustes());else cards.append(h("div",{id:"alerta"},alertaSaude(atual())),cardAlunos(),cardAgenda(),cardSaude(),cardCargas(),cardAvaliacao(),cardModelos(),cardBib(),ap);
 const sh=document.getElementById("sheet");sh.textContent="";sh.classList.toggle("oculta",vista!=="fichas");
 logoEl=h("img",{alt:"Logo do personal"});logo2El=h("img",{alt:"Logo da academia"});
 sh.append(h("div",{class:"band"},logoEl,h("div",{class:"tt"},h("h1",{},"FICHA DE TREINO"),h("span",{},"Musculação")),logo2El),
@@ -803,9 +842,9 @@ h("div",{class:"dayh"},nm,h("button",{class:"noprint",onclick:()=>{if(D.days.len
 h("button",{class:"add noprint",onclick:()=>{if(d.exs.length>=40){msg("Limite de 40 exercícios por treino.");alert("Limite de 40 exercícios por treino.");return}newEx={g:"",n:"",s:"",r:"",c:"",d:"",o:""};d.exs.push(newEx);save();render();const t=document.querySelector("[data-new]");if(t)t.focus()}},"＋ Adicionar exercício"),
 h("div",{class:"sign pronly"},h("div",{},"Assinatura do personal"),h("div",{},"Assinatura do cliente"))))});
 sh.append(h("div",{class:"noprint",style:"padding:0 16px 8px"},h("button",{onclick:()=>{if(D.days.length>=12){alert("Limite de 12 treinos.");return}D.days.push({nome:"Treino "+letra(),exs:[]});save();render()}},"＋ Novo treino")),
-h("div",{class:"foot noprint"},(NUVEM.banco&&est()?"Sincronização ligada: faça backup mesmo assim.":"Os dados ficam apenas neste aparelho: faça backup com frequência.")+" Para o cliente, use “Exportar PDF”."));
+h("div",{class:"foot noprint"},(NUVEM.banco&&est()?"Sincronização ligada: faça backup mesmo assim.":"Os dados ficam apenas neste aparelho: faça backup com frequência.")+" Para o cliente, use “Exportar PDF” e, na janela de impressão, “Salvar como PDF”."));
 setLogo();applyTheme();upd();pintaCaixa()}
-if(NUVEM.banco&&est())msg("");
+if(NUVEM.banco&&est()&&!ilegivel)msg("");
 render();
 sincronizar();
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
