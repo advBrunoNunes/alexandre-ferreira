@@ -36,7 +36,7 @@ details.card summary{padding:11px 14px;font-weight:700;cursor:pointer}
 .fields .wide{grid-column:1/-1}
 label{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--mut);display:block;margin-bottom:2px}
 .sheet label{color:var(--tx);opacity:.75}
-input[type=text],input[type=date],select{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px;background:#fff;color:#111827}
+input[type=text],input[type=date],input[type=tel],input[type=time],input[type=number],select{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px;background:#fff;color:#111827}
 input[type=color]{width:100%;height:36px;border:1px solid var(--line);border-radius:6px;padding:2px;background:#fff}
 .day{padding:14px 16px;border-bottom:1px solid var(--line)}
 .dayh{display:flex;gap:8px;align-items:center;margin-bottom:8px}
@@ -61,6 +61,19 @@ th.noprint{background:transparent;border:0}
 textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px;background:#fff;color:#111827;resize:vertical}
 .sign{gap:12mm;margin-top:14mm;break-inside:avoid}
 .sign div{flex:1;border-top:1px solid var(--tx);padding-top:3px;text-align:center;font-size:9.5pt}
+@media screen{.sheet.oculta{display:none}}
+.erro{background:#fef2f2;border:2px solid #b91c1c;color:#991b1b;border-radius:8px;padding:10px;margin-bottom:10px;font-weight:600}
+.aba.ativa{background:var(--ink);border-color:var(--ink);color:#fff}
+.painel{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;padding:12px 14px}
+.painel h2{font-size:16px;margin:0}
+.aluno{border-top:1px solid var(--line);padding:8px 0;margin-top:8px}
+.aluno .row{margin-top:6px}
+.hora{min-width:46px}
+button.nome{border:0;padding:4px 0;font-size:15px;text-decoration:underline;background:transparent}
+a.zap{font-weight:600;font-size:14px;padding:9px 14px;border-radius:8px;border:1px solid #15803d;color:#15803d;background:#fff;text-decoration:none}
+.semana{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-bottom:10px}
+.dia{display:flex;gap:6px;align-items:center}.dia span{width:32px}.dia input[type=time]{flex:1}
+.dia input[type=checkbox]{width:20px;height:20px}
 @media print{
 @page{size:A4 portrait;margin:10mm}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -76,6 +89,8 @@ body{font-size:11pt}
 .fields{grid-template-columns:repeat(3,1fr)}
 .phead{display:flex!important;align-items:center;gap:5mm}
 .phead.first{display:none!important}
+.col2 .pv{column-count:2;font-size:9pt}
+.col3 .pv{column-count:3;font-size:8pt}
 .fora{display:none!important}
 .cont{break-before:page;page-break-before:always}
 .phead .who{flex:1}
@@ -103,6 +118,7 @@ table{min-width:0}
 <div class="wrap">
 <div class="bar noprint" id="bar"></div>
 <div class="hint noprint" id="msg">Dados salvos somente neste aparelho. Para o PDF: toque em Exportar PDF e, na janela de impressão, escolha “Salvar como PDF”.</div>
+<div class="noprint erro" id="erro" role="alert" style="display:none"></div>
 <div class="noprint" id="cards"></div>
 <div class="sheet" id="sheet"></div>
 </div>
@@ -127,13 +143,13 @@ const LOGO_PADRAO="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZg
 const PERSONAL_PADRAO="Alexandre Ferreira",ACADEMIA_PADRAO="BioFitness";
 const blank=()=>({cliente:"",personal:PERSONAL_PADRAO,cref:"",academia:ACADEMIA_PADRAO,objetivo:"",inicio:"",reavaliacao:"",obs:"",logo:LOGO_PADRAO,semLogo:false,logo2:"",logoh:60,theme:{...TH0},days:[{nome:"Treino A",exs:[]}]});
 function clean(x){const b=blank();if(!x||typeof x!=="object")return b;
-const S=(v,n=300)=>typeof v==="string"?v.slice(0,n):"";
+const S=(v,n=300)=>typeof v==="string"?v.slice(0,n).replace(/\p{Cs}/gu,""):"";
 ["cliente","personal","cref","academia","objetivo","inicio","reavaliacao","obs"].forEach(k=>b[k]=S(x[k],k==="obs"?2000:300));
 b.personal=b.personal||PERSONAL_PADRAO;b.academia=b.academia||ACADEMIA_PADRAO;
 ["logo","logo2"].forEach(k=>{if(typeof x[k]==="string"&&/^data:image\/(png|jpeg|webp);base64,/.test(x[k])&&x[k].length<2e6)b[k]=x[k]});
 if(x.semLogo===true){b.semLogo=true;b.logo=""}
 const lh=Number(x.logoh);if(lh>=30&&lh<=200)b.logoh=lh;
-if(x.theme&&typeof x.theme==="object")Object.keys(TH0).forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(x.theme[k]))b.theme[k]=x.theme[k]});
+if(x.theme&&typeof x.theme==="object")Object.keys(TH0).forEach(k=>{if(typeof x.theme[k]==="string"&&/^#[0-9a-f]{6}$/i.test(x.theme[k]))b.theme[k]=x.theme[k]});
 if(Array.isArray(x.days)&&x.days.length)b.days=x.days.slice(0,12).map(d=>({nome:S(d&&d.nome),exs:(Array.isArray(d&&d.exs)?d.exs:[]).slice(0,40).map(e=>({g:GR.includes(e&&e.g)?e.g:"",n:S(e&&e.n),s:S(e&&e.s),r:S(e&&e.r),c:S(e&&e.c),d:S(e&&e.d),o:S(e&&e.o)}))}));
 return b}
 const KEYDB="ficha_treino_db_v2";
@@ -143,34 +159,55 @@ const hoje=()=>new Date().toLocaleDateString("sv-SE");
 const copia=o=>JSON.parse(JSON.stringify(o));
 const pick=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o[k]]));
 const lista=v=>Array.isArray(v)?v.filter(i=>i&&typeof i==="object"):[];
-const txt=(v,n)=>typeof v==="string"?v.slice(0,n):"";
+const txt=(v,n)=>typeof v==="string"?v.slice(0,n).replace(/\p{Cs}/gu,""):"";
 const fichaDe=x=>copia(pick(clean(x),FF));
 const temTreino=f=>!!(f.objetivo||f.obs||f.days.length>1||f.days.some(d=>d.exs.length||d.nome!=="Treino A"));
 const vazio=f=>!f.cliente&&!temTreino(f);
-const novoAluno=f=>({id:uid(),ficha:f||fichaDe(null),historico:[]});
+const TEXTOS={aula:"Oi, {nome}! Passando para lembrar do nosso treino {quando}.",reaval:"Oi, {nome}! Sua reavaliação está marcada para {data}. Vamos combinar o horário?",pag:"Oi, {nome}! Lembrete do pagamento de {valor}, com vencimento em {data}.",pacote:"Oi, {nome}! Seu pacote está com {aulas} aula(s). Vamos renovar?"};
+const ehData=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:"";
+const inteiro=(v,min,max)=>Number.isFinite(+v)?Math.min(max,Math.max(min,Math.trunc(+v))):0;
+const dinheiro=v=>Number.isFinite(+v)&&+v>0?Math.round(+v*100)/100:0;
+function extrasDe(a){const dias={};Object.entries(a&&a.dias||{}).forEach(([k,v])=>{if(/^[0-6]$/.test(k))dias[k]=typeof v==="string"&&/^\d\d:\d\d$/.test(v)?v:""});const c=a&&a.cob||{};
+return{zap:txt(a&&a.zap,30),dias,
+cob:{tipo:["mensal","pacote"].includes(c.tipo)?c.tipo:"",valor:dinheiro(c.valor),venc:ehData(c.venc),dia:inteiro(c.dia,0,31),porPacote:inteiro(c.porPacote,0,999),saldo:inteiro(c.saldo,-999,9999)},
+presencas:lista(a&&a.presencas).map(r=>({id:txt(r.id,40)||uid(),data:ehData(r.data),treino:txt(r.treino,300),antes:inteiro(r.antes,0,99),status:r.status==="faltou"?"faltou":"veio",descontou:r.descontou===true})),
+pagamentos:lista(a&&a.pagamentos).map(r=>({id:txt(r.id,40)||uid(),data:ehData(r.data),valor:dinheiro(r.valor),venc:ehData(r.venc),dia:inteiro(r.dia,0,31),gerado:ehData(r.gerado),aulas:inteiro(r.aulas,0,999)})),
+prox:inteiro(a&&a.prox,0,99)}}
+const novoAluno=f=>({id:uid(),ficha:f||fichaDe(null),historico:[],...extrasDe()});
+const emBranco=a=>vazio(a.ficha)&&!a.historico.length&&!a.zap&&!Object.keys(a.dias).length&&!a.cob.tipo&&!a.presencas.length&&!a.pagamentos.length;
 function cleanDB(x){
-const alunos=lista(x.alunos).map(a=>({id:txt(a.id,40)||uid(),ficha:fichaDe(a.ficha),historico:lista(a.historico).map(v=>({id:txt(v.id,40)||uid(),data:txt(v.data,10),ficha:fichaDe(v.ficha)}))}));
+const alunos=lista(x.alunos).map(a=>({id:txt(a.id,40)||uid(),ficha:fichaDe(a.ficha),...extrasDe(a),historico:lista(a.historico).map(v=>({id:txt(v.id,40)||uid(),data:txt(v.data,10),ficha:fichaDe(v.ficha)}))}));
 if(!alunos.length)alunos.push(novoAluno());
+const vistos=new Set();alunos.forEach(a=>{if(vistos.has(a.id))a.id=uid();vistos.add(a.id)});
 const b=x.bib||{};
 return{alunos,ativo:alunos.some(a=>a.id===x.ativo)?x.ativo:alunos[0].id,
 perfil:copia(pick(clean(x.perfil),PF)),
 modelos:lista(x.modelos).map(m=>({id:txt(m.id,40)||uid(),nome:txt(m.nome,80),days:fichaDe({days:m.days}).days})),
 bib:{ex:lista(b.ex).filter(e=>txt(e.n,300)&&GR.includes(e.g)).map(e=>({n:txt(e.n,300),g:e.g})),frases:(Array.isArray(b.frases)?b.frases:[]).filter(f=>typeof f==="string"&&f).map(f=>f.slice(0,300))},
-backupEm:txt(x.backupEm,10)}}
-let falhou=false,ilegivel=false;
-function loadDB(){let raw=null;try{raw=localStorage.getItem(KEYDB);if(raw)return cleanDB(JSON.parse(raw))}catch(e){if(raw){ilegivel=true;try{localStorage.setItem(KEYDB+"_ilegivel",raw)}catch(_){}}}
+backupEm:txt(x.backupEm,10),
+extras:{data:ehData(x.extras&&x.extras.data),ids:(x.extras&&Array.isArray(x.extras.ids)?x.extras.ids:[]).filter(i=>typeof i==="string")},
+textos:Object.fromEntries(Object.keys(TEXTOS).map(k=>[k,txt(x.textos&&x.textos[k],500)||TEXTOS[k]]))}}
+let ilegivel=false,bloqueado="",ultimo=null;
+function loadDB(){let raw=null;try{raw=localStorage.getItem(KEYDB);ultimo=raw;if(raw)return cleanDB(JSON.parse(raw))}catch(e){if(raw){ilegivel=true;try{localStorage.setItem(KEYDB+"_ilegivel",raw)}catch(_){bloqueado=raw}}}
 let v=null;try{v=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const f=clean(v);return cleanDB({alunos:[{ficha:f}],perfil:f})}
-function persist(){try{localStorage.setItem(KEYDB,JSON.stringify(DB))}catch(e){msg("Não foi possível salvar neste navegador (armazenamento cheio?). Faça um backup agora.");if(!falhou){falhou=true;alert("Não foi possível salvar neste navegador. Toque em Backup para não perder os dados.")}}}
+function aviso(t){const e=document.getElementById("erro");e.textContent=t;e.style.display=t?"block":"none"}
+function lido(){try{return localStorage.getItem(KEYDB)}catch(e){return ultimo}}
+function recarregar(){const meu=DB.ativo;DB=loadDB();if(DB.alunos.some(a=>a.id===meu))DB.ativo=meu;montaD();render()}
+function persist(){if(bloqueado){aviso("Os dados salvos estão ilegíveis e não há espaço para copiá-los. Nada será gravado até você restaurar um backup.");return false}
+if(lido()!==ultimo){recarregar();msg("Os dados mudaram em outra aba. Recarreguei: confira e refaça a última alteração.");return false}
+try{const t=JSON.stringify(DB);localStorage.setItem(KEYDB,t);ultimo=t;aviso("");return true}catch(e){aviso("ATENÇÃO: não foi possível salvar neste aparelho (armazenamento cheio?). Toque em Backup agora para não perder os dados.");return false}}
 const atual=()=>DB.alunos.find(a=>a.id===DB.ativo);
 const montaD=()=>{D={...copia(DB.perfil),...copia(atual().ficha)}};
 let DB=loadDB(),D,newEx=null,logoEl=null,logo2El=null;
 const abertos={alunos:true};
 montaD();persist();
-if(ilegivel)msg("Não consegui ler os dados salvos. Guardei uma cópia deles. Restaure o último backup em “Abrir arquivo”.");
-function save(){atual().ficha=pick(D,FF);DB.perfil=pick(D,PF);persist()}
+if(ilegivel&&!bloqueado)msg("Não consegui ler os dados salvos. Guardei uma cópia deles. Restaure o último backup em “Abrir arquivo”.");
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if(navigator.standalone===false)msg("Use sempre o mesmo lugar, de preferência o ícone da Tela de Início: o Safari e o ícone guardam dados separados.");
+function save(){atual().ficha=pick(D,FF);DB.perfil=pick(D,PF);return persist()}
 function msg(t){document.getElementById("msg").textContent=t}
-function h(tag,p,...k){const e=document.createElement(tag);for(const[a,v]of Object.entries(p||{})){if(a==="class")e.className=v;else if(a.startsWith("on"))e.addEventListener(a.slice(2),v);else e.setAttribute(a,v)}k.flat().forEach(c=>{if(c!=null)e.append(c.nodeType?c:document.createTextNode(c))});return e}
+function h(tag,p,...k){const e=document.createElement(tag);for(const[a,v]of Object.entries(p||{})){if(a==="class")e.className=v;else if(a.startsWith("on"))e.addEventListener(a.slice(2),v);else e.setAttribute(a,v)}k.flat(Infinity).forEach(c=>{if(c!=null)e.append(c.nodeType?c:document.createTextNode(c))});return e}
 const dmy=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?m[3]+"/"+m[2]+"/"+m[1]:v||""};
 function upd(){const q=document.getElementById("quem");if(q&&q.selectedOptions[0])q.selectedOptions[0].textContent=D.cliente.trim()||"Aluno sem nome";
 document.title="Ficha de treino"+(D.cliente?" - "+D.cliente:"");
@@ -185,24 +222,25 @@ function sel(o,k){const pv=h("span",{class:"pv"},o[k]),el=h("select",{"aria-labe
 el.onchange=()=>{o[k]=el.value;pv.textContent=el.value;save()};return[el,pv]}
 function armBtn(txt,fn,cls,arm){const b=h("button",{class:cls||""},txt);let on=false;b.onclick=()=>{if(!on){on=true;b.textContent=arm||"Toque de novo";b.classList.add("arm");setTimeout(()=>{on=false;b.textContent=txt;b.classList.remove("arm")},3000)}else fn()};return b}
 const slug=s=>(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-function saveFile(){const b=new Blob([JSON.stringify(D)],{type:"application/json"}),u=URL.createObjectURL(b),a=h("a",{href:u,download:"ficha-"+(slug(D.cliente)||"treino")+".json"});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);msg("Arquivo da ficha baixado.")}
+function saveFile(){const b=new Blob([JSON.stringify(D)],{type:"application/json"}),u=URL.createObjectURL(b),a=h("a",{href:u,download:"ficha-"+(slug(D.cliente)||"treino")+".json"});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),12e4);msg("Arquivo da ficha baixado.")}
 function tudo(){montaD();persist();render()}
 function trocar(id){save();DB.ativo=id;tudo()}
 function adicionar(f){save();const a=novoAluno(f);DB.alunos.push(a);DB.ativo=a.id;tudo()}
 function arquivar(a){const igual=JSON.stringify(a.ficha);if(temTreino(a.ficha)&&!a.historico.some(v=>JSON.stringify(v.ficha)===igual))a.historico.unshift({id:uid(),data:hoje(),ficha:copia(a.ficha)})}
 const nomeDe=a=>a.ficha.cliente.trim()||"Aluno sem nome";
-function backup(){save();DB.backupEm=hoje();persist();const b=new Blob([JSON.stringify({tipo:"backup-fichas",...DB})],{type:"application/json"}),u=URL.createObjectURL(b),a=h("a",{href:u,download:"backup-fichas-"+hoje()+".json"});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);render();msg("Backup baixado. Guarde o arquivo fora deste aparelho.")}
+function backup(){save();DB.backupEm=hoje();persist();const b=new Blob([JSON.stringify({tipo:"backup-fichas",...DB})],{type:"application/json"}),u=URL.createObjectURL(b),a=h("a",{href:u,download:"backup-fichas-"+hoje()+".json"});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),12e4);render();msg("Backup baixado. Guarde o arquivo fora deste aparelho.")}
 function importarFicha(x){save();const full=clean(x),f=fichaDe(x),nome=f.cliente.trim().toLowerCase();
-const primeira=DB.alunos.length===1&&vazio(atual().ficha)&&!atual().historico.length;
+const primeira=DB.alunos.length===1&&vazio(atual().ficha)&&!atual().historico.length;vista="fichas";
 const igual=nome&&DB.alunos.find(a=>a.ficha.cliente.trim().toLowerCase()===nome);
-if(igual){if(!confirm("Já existe o aluno "+nomeDe(igual)+". Usar a ficha do arquivo? A ficha atual vai para o histórico."))return;arquivar(igual);igual.ficha=f;DB.ativo=igual.id}
-else if(vazio(atual().ficha)&&!atual().historico.length)atual().ficha=f;
+if(igual){if(!confirm("Já existe o aluno "+nomeDe(igual)+". Usar a ficha do arquivo? A ficha atual vai para o histórico."))return;arquivar(igual);igual.ficha=f;igual.prox=0;DB.ativo=igual.id}
+else if(emBranco(atual()))atual().ficha=f;
 else{const a=novoAluno(f);DB.alunos.push(a);DB.ativo=a.id}
 if(primeira){const antes=DB.perfil;DB.perfil=copia(pick(full,PF));["personal","cref","logo2"].forEach(k=>{if(!DB.perfil[k])DB.perfil[k]=antes[k]})}else["personal","cref","logo2"].forEach(k=>{if(!DB.perfil[k]&&full[k])DB.perfil[k]=full[k]});
 tudo();msg("Ficha aberta.")}
 function openFile(f){if(!f)return;f.text().then(t=>{try{const x=JSON.parse(t);
 if(x&&x.tipo==="backup-fichas"&&Array.isArray(x.alunos)){if(!confirm("Restaurar o backup? Todos os alunos, modelos e a biblioteca deste aparelho serão substituídos pelos do arquivo."))return;
-save();try{localStorage.setItem(KEYDB+"_antes",JSON.stringify(DB))}catch(e){}DB=cleanDB(x);tudo();msg("Backup restaurado.")}
+const novo=cleanDB(x);if(!bloqueado){save();try{localStorage.setItem(KEYDB+"_antes",JSON.stringify(DB))}catch(e){if(!confirm("Não há espaço para guardar uma cópia dos dados atuais. Restaurar mesmo assim?"))return}}
+const antigo=DB;try{bloqueado="";DB=novo;tudo()}catch(e){DB=antigo;tudo();throw e}msg("Backup restaurado.")}
 else if(x&&Array.isArray(x.days))importarFicha(x);else throw 0}catch(e){msg("Este arquivo não é uma ficha nem um backup. Nada foi alterado.")}})}
 function card(id,titulo,...k){const d=h("details",{class:"card"},h("summary",{},titulo),h("div",{class:"in"},...k));d.open=!!abertos[id];d.ontoggle=()=>{abertos[id]=d.open};return d}
 const linha=(texto,...botoes)=>h("div",{class:"item"},h("span",{},texto),...botoes);
@@ -210,13 +248,13 @@ function cardAlunos(){const a=atual();
 const s=h("select",{id:"quem","aria-label":"Aluno"},DB.alunos.slice().sort((x,y)=>nomeDe(x).localeCompare(nomeDe(y),"pt-BR")).map(x=>h("option",{value:x.id},nomeDe(x))));s.value=a.id;s.onchange=()=>trocar(s.value);
 const dias=DB.backupEm?Math.round((new Date(hoje())-new Date(DB.backupEm))/864e5):null;
 return card("alunos","Alunos ("+DB.alunos.length+")",h("div",{class:"row"},s),
-h("div",{class:"row"},h("button",{class:"pri",onclick:()=>{save();const livre=DB.alunos.find(x=>vazio(x.ficha)&&!x.historico.length);if(livre){trocar(livre.id);msg("Já existe um aluno em branco. Escreva o nome dele.");return}adicionar({...fichaDe(null),academia:D.academia||ACADEMIA_PADRAO})}},"＋ Novo aluno"),
+h("div",{class:"row"},h("button",{class:"pri",onclick:()=>{save();const livre=DB.alunos.find(emBranco);if(livre){trocar(livre.id);msg("Já existe um aluno em branco. Escreva o nome dele.");return}adicionar({...fichaDe(null),academia:D.academia||ACADEMIA_PADRAO})}},"＋ Novo aluno"),
 h("button",{onclick:()=>{save();adicionar({...copia(atual().ficha),cliente:"",inicio:"",reavaliacao:""});msg("Ficha copiada. Escreva o nome do novo aluno.")}},"Copiar ficha para novo aluno"),
-h("button",{onclick:()=>{if(!temTreino(pick(D,FF))){alert("Esta ficha ainda está vazia.");return}if(!confirm("Começar um novo ciclo? A ficha atual é guardada no histórico e você edita uma cópia."))return;save();arquivar(atual());atual().ficha.inicio=hoje();atual().ficha.reavaliacao="";tudo();msg("Novo ciclo criado.")}},"Novo ciclo"),
-h("button",{onclick:()=>{if(!confirm("Excluir "+nomeDe(atual())+" e todo o histórico? Não dá para desfazer."))return;DB.alunos=DB.alunos.filter(x=>x.id!==DB.ativo);if(!DB.alunos.length)DB.alunos.push(novoAluno());DB.ativo=DB.alunos[0].id;tudo()}},"Excluir aluno")),
+h("button",{onclick:()=>{if(!temTreino(pick(D,FF))){alert("Esta ficha ainda está vazia.");return}if(!confirm("Começar um novo ciclo? A ficha atual é guardada no histórico e você edita uma cópia."))return;save();arquivar(atual());atual().ficha.inicio=hoje();atual().ficha.reavaliacao="";atual().prox=0;tudo();msg("Novo ciclo criado.")}},"Novo ciclo"),
+h("button",{onclick:()=>{if(!confirm("Excluir "+nomeDe(atual())+" com histórico, presenças e pagamentos? Não dá para desfazer."))return;DB.alunos=DB.alunos.filter(x=>x.id!==DB.ativo);if(!DB.alunos.length)DB.alunos.push(novoAluno());DB.ativo=DB.alunos[0].id;tudo()}},"Excluir aluno")),
 h("label",{style:"margin-top:12px"},"Fichas anteriores deste aluno"),
 a.historico.length?a.historico.map(v=>linha(dmy(v.data)+" · "+v.ficha.days.map(d=>d.nome).join(", "),
-h("button",{onclick:()=>{if(!confirm("Voltar a esta ficha? A atual vai para o histórico."))return;save();const x=atual();arquivar(x);x.ficha={...copia(v.ficha),cliente:x.ficha.cliente};tudo()}},"Usar"),
+h("button",{onclick:()=>{if(!confirm("Voltar a esta ficha? A atual vai para o histórico."))return;save();const x=atual();arquivar(x);x.ficha={...copia(v.ficha),cliente:x.ficha.cliente};x.prox=0;tudo()}},"Usar"),
 armBtn("Excluir",()=>{a.historico=a.historico.filter(y=>y.id!==v.id);persist();render()}))):h("div",{class:"hint"},"Nenhuma ainda. Use “Novo ciclo” quando for trocar o treino."),
 h("div",{class:"hint"},dias===null?"Você ainda não fez backup. Os dados existem só neste aparelho.":"Último backup: "+dmy(DB.backupEm)+(dias>=7?" (há "+dias+" dias, faça outro)":"")),
 h("div",{class:"row"},h("button",{onclick:backup},"Backup de tudo"),h("button",{onclick:saveFile},"Salvar só esta ficha")))}
@@ -224,7 +262,7 @@ function cardModelos(){const n=h("input",{type:"text",maxlength:80,placeholder:"
 return card("modelos","Modelos de treino ("+DB.modelos.length+")",h("div",{class:"row"},n),
 h("div",{class:"row"},h("button",{onclick:()=>{if(!n.value.trim()){alert("Dê um nome ao modelo.");return}if(!D.days.some(d=>d.exs.length)){alert("Adicione exercícios antes de salvar o modelo.");return}const nome=n.value.trim(),ja=DB.modelos.find(m=>m.nome.toLowerCase()===nome.toLowerCase());if(ja&&!confirm("Já existe o modelo "+ja.nome+". Substituir?"))return;if(ja)ja.days=copia(D.days);else DB.modelos.push({id:uid(),nome,days:copia(D.days)});save();render();msg("Modelo salvo.")}},"Salvar estes treinos como modelo")),
 DB.modelos.length?DB.modelos.map(m=>linha(m.nome+" · "+m.days.length+" treino(s)",
-h("button",{onclick:()=>{if(D.days.some(d=>d.exs.length)&&!confirm("Trocar os treinos desta ficha pelos do modelo? A ficha atual vai para o histórico."))return;save();arquivar(atual());atual().ficha.days=copia(m.days);tudo();msg("Modelo aplicado.")}},"Usar"),
+h("button",{onclick:()=>{if(D.days.some(d=>d.exs.length)&&!confirm("Trocar os treinos desta ficha pelos do modelo? A ficha atual vai para o histórico."))return;save();arquivar(atual());atual().ficha.days=copia(m.days);atual().prox=0;tudo();msg("Modelo aplicado.")}},"Usar"),
 armBtn("Excluir",()=>{DB.modelos=DB.modelos.filter(y=>y.id!==m.id);persist();render()}))):h("div",{class:"hint"},"Monte os treinos na ficha e salve aqui para reaproveitar."))}
 function cardBib(){const n=h("input",{type:"text",maxlength:300,placeholder:"Nome do exercício","aria-label":"Novo exercício"}),g=h("select",{"aria-label":"Grupo do novo exercício"},GR.map(x=>h("option",{value:x},x))),f=h("input",{type:"text",maxlength:300,placeholder:"Observação que você repete","aria-label":"Nova observação"});
 const fim=()=>{persist();render()};
@@ -238,7 +276,8 @@ function listas(){const põe=(id,itens)=>{let d=document.getElementById(id);if(!
 põe("exlist",todosEx().map(e=>[e.n,e.g]));
 põe("obslist",[...new Set(["Fazer uma série de aquecimento antes das séries válidas.","Diminuindo a carga e vai aumentando o número de repetições.",...DB.bib.frases])].map(v=>[v]));
 põe("cargalist",["PD","PADRÃO","DROP-SET"].map(v=>[v]))}
-addEventListener("storage",e=>{if(e.key===KEYDB){DB=loadDB();montaD();render()}});
+addEventListener("storage",e=>{if(e.key===KEYDB&&lido()!==ultimo)recarregar()});
+addEventListener("pageshow",()=>{if(lido()!==ultimo)recarregar()});
 const lum=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((t,v,i)=>t+v*[.2126,.7152,.0722][i],0);
 const ratio=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((m,n)=>n-m);return(x+.05)/(y+.05)};
 const legivel=(fundo,texto)=>ratio(fundo,texto)>=3?texto:ratio(fundo,"#000000")>ratio(fundo,"#ffffff")?"#000000":"#ffffff";
@@ -246,6 +285,7 @@ function applyTheme(){const s=document.getElementById("sheet"),T={...D.theme};T.
 function setLogo(){[[logoEl,D.logo],[logo2El,D.logo2]].forEach(([e,src])=>{if(!e)return;e.style.display=src?"block":"none";if(src){e.src=src;e.style.height=D.logoh+"px"}})}
 const mini=(src,alt)=>src?h("img",{class:"mini",src,alt}):null;
 function setLogoFile(f,k){if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const gera=(lado,tipo)=>{const m=Math.min(1,lado/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*m));c.height=Math.max(1,Math.round(im.height*m));const g=c.getContext("2d");if(tipo==="image/jpeg"){g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height)}g.drawImage(im,0,0,c.width,c.height);return c.toDataURL(tipo,0.9)};let url=gera(700,f.type==="image/png"?"image/png":"image/jpeg");if(url.length>4e5)url=gera(600,"image/jpeg");if(k==="logo")D.semLogo=false;D[k]=url;save();render()};im.onerror=()=>msg("Imagem inválida.");im.src=r.result};r.readAsDataURL(f)}
+function moveProx(di,passo){const a=atual();if(di<a.prox)a.prox=Math.max(0,a.prox+passo);const r=presencaHoje(a);if(r&&di<r.antes)r.antes=Math.max(0,r.antes+passo)}
 function letra(){let c=65;while(D.days.some(d=>new RegExp("^treino "+String.fromCharCode(c)+"\\b","i").test(d.nome.trim())))c++;return String.fromCharCode(c)}
 const ALTURA=240; /* mm úteis por folha A4, com folga para as margens do iPhone */
 function linhas(t,cab){return String(t||"").split("\n").reduce((tot,par)=>{let n=1,u=0;par.split(/\s+/).forEach(w=>{let l=w.length;if(u&&u+1+l>cab){n++;u=0}u+=(u?1:0)+l;while(u>cab){n++;u-=cab}});return tot+n},0)}
@@ -254,9 +294,11 @@ function dividir(exs,topo){const partes=[[]];let u=topo;
 exs.forEach((e,i)=>{const a=altLinha(e);if(partes.at(-1).length&&u+a>ALTURA){partes.push([]);u=45}partes.at(-1).push(i);u+=a});
 const fim=partes.at(-1);if(u+22>ALTURA&&fim.length>1)partes.push([fim.pop()]);
 return partes}
-function paginar(){document.querySelectorAll(".cont").forEach(e=>e.remove());document.querySelectorAll(".fora").forEach(e=>e.classList.remove("fora"));
+function paginar(){const ob=document.querySelector(".fields .wide");if(ob){const n=linhas(D.obs,95);ob.classList.toggle("col2",n>24&&n<=48);ob.classList.toggle("col3",n>48)}
+document.querySelectorAll(".cont").forEach(e=>e.remove());document.querySelectorAll(".fora").forEach(e=>e.classList.remove("fora"));
 document.querySelectorAll("#sheet .day").forEach((dia,di)=>{const d=D.days[di];if(!d||!d.exs.length)return;
-const topo=di?45:Math.max(20,D.logoh*.27+6)+50+5*linhas(D.obs,95)+19;
+const n=linhas(D.obs,95),col=n>48?3:n>24?2:1;
+const topo=di?45+5*Math.max(0,linhas(d.nome,60)-1):Math.max(20,D.logoh*.27+6)+50+5*Math.ceil(linhas(D.obs,Math.floor(95/col))/col)+19+5*Math.max(0,linhas(D.objetivo,30)-1);
 const partes=dividir(d.exs,topo);if(partes.length<2)return;
 const trs=[...dia.querySelectorAll(".tw tbody tr")],thead=dia.querySelector(".tw thead");
 partes.slice(1).forEach((ids,k)=>{const corpo=h("tbody",{});
@@ -267,10 +309,79 @@ const bloco=h("div",{class:"cont pronly"},cab,h("div",{class:"dayh"},h("span",{c
 if(k===partes.length-2){dia.querySelector(".sign").classList.add("fora");bloco.append(h("div",{class:"sign pronly"},h("div",{},"Assinatura do personal"),h("div",{},"Assinatura do cliente")))}
 dia.append(bloco)})})}
 addEventListener("beforeprint",paginar);
+let vista="hoje",diaVisto=hoje();
+const SEMANA=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+const reais=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const lerValor=t=>{t=String(t).replace(/[^\d.,]/g,"");if(t.includes(","))t=t.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,"");return dinheiro(t)};
+const emDias=d=>Math.round((new Date(d)-new Date(hoje()))/864e5);
+function mesSeguinte(data,dia){const[y,m]=data.split("-").map(Number),ano=m===12?y+1:y,mes=m%12+1,ult=new Date(ano,mes,0).getDate();return ano+"-"+String(mes).padStart(2,"0")+"-"+String(Math.min(dia||1,ult)).padStart(2,"0")}
+const gravar=()=>{const ok=persist();render();return ok};
+const fichaDoAluno=a=>a.id===DB.ativo?D:a.ficha;
+const presencaHoje=a=>a.presencas.find(r=>r.data===hoje());
+function virou(){if(diaVisto===hoje())return false;diaVisto=hoje();render();msg("O dia mudou. Confira a lista antes de marcar.");return true}
+setInterval(()=>{if(diaVisto!==hoje()&&!document.hidden)virou()},6e4);
+function marcar(a,status,idx){if(virou()||presencaHoje(a))return;const dias=fichaDoAluno(a).days,i=idx%dias.length;
+a.presencas.unshift({id:uid(),data:hoje(),treino:dias[i].nome,antes:a.prox,status,descontou:false});
+if(status==="veio"){a.prox=(i+1)%dias.length;if(a.cob.tipo==="pacote"){a.cob.saldo--;a.presencas[0].descontou=true}}gravar()}
+function desfazer(a){if(virou())return;const r=presencaHoje(a);if(!r)return;if(r.descontou)a.cob.saldo++;a.prox=r.antes;a.presencas=a.presencas.filter(x=>x!==r);gravar()}
+function descontarFalta(a){if(virou())return;const r=presencaHoje(a);if(!r||r.status!=="faltou"||a.cob.tipo!=="pacote")return;r.descontou=!r.descontou;a.cob.saldo+=r.descontou?-1:1;gravar()}
+function receber(a){const c=a.cob;if(!c.tipo||!c.valor){alert("Preencha o tipo de cobrança e o valor em “Agenda e cobrança”.");return}
+if(c.tipo==="pacote"&&!c.porPacote){alert("Informe quantas aulas tem o pacote.");return}
+if(!confirm("Registrar "+reais(c.valor)+" recebido hoje de "+nomeDe(a)+"?"))return;
+const g={id:uid(),data:hoje(),valor:c.valor,venc:"",dia:0,gerado:"",aulas:0};
+if(c.tipo==="pacote"){g.aulas=c.porPacote;c.saldo+=c.porPacote}else{const base=c.venc||hoje();g.venc=c.venc;g.dia=c.dia;if(!c.dia)c.dia=+base.slice(8);c.venc=g.gerado=mesSeguinte(base,c.dia)}
+a.pagamentos.unshift(g);if(gravar())msg("Pagamento registrado.")}
+function estornar(a){const g=a.pagamentos.shift();if(!g)return;if(g.aulas)a.cob.saldo-=g.aulas;else if(a.cob.venc===g.gerado){a.cob.venc=g.venc;a.cob.dia=g.dia}gravar()}
+function zap(a,tipo,dados){let n=a.zap.replace(/\D/g,"").replace(/^0+/,"");if(n.length<10)return h("button",{class:"noprint",onclick:()=>alert("Cadastre o WhatsApp deste aluno, com DDD, em “Agenda e cobrança”.")},"WhatsApp");
+if(n.length===10||n.length===11)n="55"+n;
+const v={nome:nomeDe(a).split(" ")[0],...dados},t=DB.textos[tipo].replace(/\{(\w+)\}/g,(m,k)=>v[k]===undefined?m:v[k]);
+return h("a",{class:"zap",href:"https://wa.me/"+n+"?text="+encodeURIComponent(t),target:"_blank",rel:"noopener"},"WhatsApp")}
+const abrirAluno=id=>{vista="fichas";abertos.agenda=true;trocar(id)};
+const nomeBtn=a=>h("button",{class:"nome",onclick:()=>abrirAluno(a.id)},nomeDe(a));
+function avisos(){const r=[];DB.alunos.forEach(a=>{const f=fichaDoAluno(a),c=a.cob;
+if(f.reavaliacao){const d=emDias(f.reavaliacao);if(d<=7)r.push({d,a,t:"Reavaliação "+(d<0?"vencida em ":d===0?"hoje, ":"em ")+dmy(f.reavaliacao),z:["reaval",{data:dmy(f.reavaliacao)}]})}
+if(c.tipo==="mensal"&&c.venc){const d=emDias(c.venc);if(d<=7)r.push({d,a,pagar:true,t:"Mensalidade "+(d<0?"atrasada desde ":d===0?"vence hoje, ":"vence em ")+dmy(c.venc),z:["pag",{data:dmy(c.venc),valor:reais(c.valor)}]})}
+if(c.tipo==="pacote"&&c.saldo<=2)r.push({d:c.saldo,a,pagar:true,t:"Pacote com "+c.saldo+" aula(s)",z:["pacote",{aulas:c.saldo}]})});
+return r.sort((x,y)=>x.d-y.d)}
+function telaHoje(){const dia=new Date().getDay();
+if(DB.extras.data!==hoje())DB.extras={data:hoje(),ids:[]};
+const hora=a=>a.dias[dia]||"";
+const doDia=DB.alunos.filter(a=>a.dias[dia]!==undefined||DB.extras.ids.includes(a.id)||presencaHoje(a)).sort((x,y)=>(hora(x)||"99").localeCompare(hora(y)||"99")||nomeDe(x).localeCompare(nomeDe(y),"pt-BR"));
+const linhaDia=a=>{const dias=fichaDoAluno(a).days,r=presencaHoje(a);
+const esc=h("select",{"aria-label":"Treino de "+nomeDe(a)},dias.map((d,i)=>h("option",{value:i},d.nome||"Treino "+(i+1))));esc.value=a.prox%dias.length;esc.onchange=()=>{a.prox=+esc.value;persist()};
+return h("div",{class:"aluno"},h("div",{class:"row"},h("b",{class:"hora"},hora(a)||"—"),nomeBtn(a),a.cob.tipo==="pacote"?h("span",{class:"hint"},a.cob.saldo+" aula(s)"):null),
+r?h("div",{class:"row"},h("span",{},(r.status==="veio"?"✓ Veio · ":"✗ Faltou · ")+r.treino+(r.status==="faltou"&&r.descontou?" (descontada)":"")),r.status==="faltou"&&a.cob.tipo==="pacote"?h("button",{onclick:()=>descontarFalta(a)},r.descontou?"Não descontar":"Descontar do pacote"):null,h("button",{onclick:()=>desfazer(a)},"Desfazer"))
+:h("div",{class:"row"},esc,h("button",{class:"pri",onclick:()=>marcar(a,"veio",+esc.value)},"Veio"),h("button",{onclick:()=>marcar(a,"faltou",+esc.value)},"Faltou"),zap(a,"aula",{quando:"hoje"+(hora(a)?" às "+hora(a):"")}),DB.extras.ids.includes(a.id)&&a.dias[dia]===undefined?h("button",{onclick:()=>{if(virou())return;DB.extras.ids=DB.extras.ids.filter(i=>i!==a.id);gravar()}},"Remover de hoje"):null))};
+const fora=DB.alunos.filter(a=>!doDia.includes(a)),mais=h("select",{"aria-label":"Aluno para adicionar hoje"},fora.map(a=>h("option",{value:a.id},nomeDe(a))));
+const av=avisos(),mes=hoje().slice(0,7),total=DB.alunos.flatMap(a=>a.pagamentos).filter(g=>g.data.startsWith(mes)).reduce((t,g)=>t+g.valor,0);
+const campos=[["aula","Lembrete de aula ({nome}, {quando})"],["reaval","Reavaliação ({nome}, {data})"],["pag","Mensalidade ({nome}, {valor}, {data})"],["pacote","Pacote ({nome}, {aulas})"]];
+const dias=DB.backupEm?-emDias(DB.backupEm):null,lembrete=dias===null||dias>=7?h("div",{class:"card painel"},h("div",{},dias===null?"Você ainda não fez backup. Os dados existem só neste aparelho.":"Último backup há "+dias+" dias."),h("div",{class:"row"},h("button",{onclick:backup},"Backup de tudo"))):"";
+return[lembrete,h("div",{class:"card painel"},h("h2",{},"Hoje · "+SEMANA[dia]+", "+dmy(hoje())),doDia.length?doDia.map(linhaDia):h("div",{class:"hint"},"Nenhum aluno para hoje. Marque os dias de cada um em Fichas → Agenda e cobrança."),
+fora.length?h("div",{class:"row"},mais,h("button",{onclick:()=>{const id=mais.value;if(virou())return;DB.extras.ids.push(id);gravar()}},"Adicionar aluno hoje")):null),
+h("div",{class:"card painel"},h("h2",{},"Avisos ("+av.length+")"),av.length?av.map(v=>h("div",{class:"aluno"},h("div",{class:"row"},nomeBtn(v.a),h("span",{},v.t)),h("div",{class:"row"},v.pagar?h("button",{onclick:()=>receber(v.a)},"Recebi"):null,zap(v.a,...v.z)))):h("div",{class:"hint"},"Nada vencendo nos próximos 7 dias.")),
+h("div",{class:"card painel"},h("h2",{},"Recebido neste mês: "+reais(total))),
+card("textos","Mensagens do WhatsApp",campos.map(([k,l])=>{const t=h("textarea",{rows:3,maxlength:500,"aria-label":l});t.value=DB.textos[k];t.onchange=()=>{DB.textos[k]=t.value.trim()||TEXTOS[k];gravar()};return h("div",{style:"margin-top:8px"},h("label",{},l),t)}))]}
+function cardAgenda(){const a=atual(),c=a.cob;
+const campo=(rotulo,tipo,valor,fn,extra)=>{const i=h("input",{type:tipo,"aria-label":rotulo,...extra});i.value=valor;i.onchange=()=>{fn(i.value);persist()};return h("div",{},h("label",{},rotulo),i)};
+const semana=SEMANA.map((n,k)=>{const marcado=h("input",{type:"checkbox","aria-label":n}),hr=h("input",{type:"time","aria-label":"Horário de "+n});marcado.checked=a.dias[k]!==undefined;hr.value=a.dias[k]||"";
+marcado.onchange=()=>{if(marcado.checked)a.dias[k]=hr.value;else delete a.dias[k];persist()};hr.onchange=()=>{a.dias[k]=hr.value;marcado.checked=true;persist()};return h("div",{class:"dia"},marcado,h("span",{},n),hr)});
+const tipo=h("select",{"aria-label":"Tipo de cobrança"},h("option",{value:""},"Sem cobrança"),h("option",{value:"mensal"},"Mensalidade"),h("option",{value:"pacote"},"Pacote de aulas"));tipo.value=c.tipo;tipo.onchange=()=>{c.tipo=tipo.value;gravar()};
+return card("agenda","Agenda e cobrança",h("div",{class:"cgrid"},campo("WhatsApp com DDD","tel",a.zap,v=>a.zap=v.trim(),{placeholder:"11 91234-5678",maxlength:30})),
+h("label",{style:"margin-top:12px"},"Dias e horários"),h("div",{class:"semana"},semana),
+h("div",{class:"cgrid"},h("div",{},h("label",{},"Cobrança"),tipo),
+c.tipo?campo("Valor (R$)","text",c.valor?String(c.valor).replace(".",","):"",v=>c.valor=lerValor(v),{inputmode:"decimal"}):null,
+c.tipo==="mensal"?campo("Próximo vencimento","date",c.venc,v=>{c.venc=ehData(v);c.dia=c.venc?+c.venc.slice(8):0}):null,
+c.tipo==="pacote"?campo("Aulas por pacote","number",c.porPacote||"",v=>c.porPacote=inteiro(v,0,999),{min:0}):null,
+c.tipo==="pacote"?campo("Aulas restantes","number",c.saldo,v=>c.saldo=inteiro(v,-999,9999)):null),
+c.tipo?h("div",{class:"row"},h("button",{class:"pri",onclick:()=>receber(a)},"Recebi")):null,
+a.pagamentos.length?[h("label",{style:"margin-top:12px"},"Pagamentos"),a.pagamentos.slice(0,12).map((g,i)=>linha(dmy(g.data)+" · "+reais(g.valor),i?null:armBtn("Desfazer",()=>estornar(a))))]:null,
+a.presencas.length?[h("label",{style:"margin-top:12px"},"Presenças: "+a.presencas.filter(r=>r.status==="veio").length+" · Faltas: "+a.presencas.filter(r=>r.status==="faltou").length),a.presencas.slice(0,12).map(r=>linha(dmy(r.data)+" · "+(r.status==="veio"?"Veio":"Faltou")+" · "+r.treino))]:null)}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;if(lido()!==ultimo)recarregar();if(diaVisto!==hoje()){diaVisto=hoje();render()}});
 function render(){
 const bar=document.getElementById("bar");bar.textContent="";
 const fi=h("input",{type:"file",accept:".json,application/json",style:"display:none"});fi.onchange=()=>{openFile(fi.files[0]);fi.value=""};
-bar.append(h("button",{class:"pri",onclick:()=>{upd();applyTheme();window.print()}},"Exportar PDF"),h("button",{onclick:backup},"Backup"),h("button",{onclick:()=>fi.click()},"Abrir arquivo"),fi);
+const aba=(id,t)=>h("button",{class:vista===id?"aba ativa":"aba",onclick:()=>{vista=id;render()}},t);
+bar.append(aba("hoje","Hoje"),aba("fichas","Fichas"),vista==="fichas"?h("button",{class:"pri",onclick:()=>{upd();applyTheme();window.print()}},"Exportar PDF"):"",h("button",{onclick:backup},"Backup"),h("button",{onclick:()=>fi.click()},"Abrir arquivo"),fi);
 const pr=h("div",{class:"row"},Object.keys(PRE).map(n=>h("button",{onclick:()=>{D.theme={...PRE[n]};save();render()}},n)));
 const cg=h("div",{class:"cgrid"},Object.keys(TL).map(k=>{const c=h("input",{type:"color","aria-label":TL[k]});c.value=D.theme[k];c.oninput=()=>{D.theme[k]=c.value;applyTheme();save()};return h("div",{},h("label",{},TL[k]),c)}));
 const logoRow=(k,nome)=>{const f=h("input",{type:"file",accept:"image/*",style:"display:none"});f.onchange=()=>{setLogoFile(f.files[0],k);f.value=""};
@@ -280,8 +391,8 @@ const ap=card("aparencia","Aparência e logomarca",h("label",{},"Esquemas pronto
 logoRow("logo","do personal"),logoRow("logo2","da academia"),
 D.logo||D.logo2?h("div",{class:"row"},h("label",{style:"margin:0"},"Altura das logos"),rg):null);
 listas();
-const cards=document.getElementById("cards");cards.textContent="";cards.append(cardAlunos(),cardModelos(),cardBib(),ap);
-const sh=document.getElementById("sheet");sh.textContent="";
+const cards=document.getElementById("cards");cards.textContent="";if(vista==="hoje")cards.append(...telaHoje());else cards.append(cardAlunos(),cardAgenda(),cardModelos(),cardBib(),ap);
+const sh=document.getElementById("sheet");sh.textContent="";sh.classList.toggle("oculta",vista==="hoje");
 logoEl=h("img",{alt:"Logo do personal"});logo2El=h("img",{alt:"Logo da academia"});
 sh.append(h("div",{class:"band"},logoEl,h("div",{class:"tt"},h("h1",{},"FICHA DE TREINO"),h("span",{},"Musculação")),logo2El),
 h("div",{class:"fields"},fld("Cliente","cliente",{type:"text",placeholder:"Nome do cliente"}),fld("Personal / professor","personal",{type:"text",placeholder:"Nome do personal"}),fld("CREF","cref",{type:"text"}),fld("Academia","academia",{type:"text"}),fld("Objetivo","objetivo",{type:"text"}),fld("Início","inicio",{type:"date"}),fld("Reavaliação","reavaliacao",{type:"date"}),fld("Observações gerais","obs",{type:"textarea",rows:4},true)));
@@ -298,7 +409,7 @@ const head=h("tr",{},["Nº","Grupo","Exercício","Séries","Reps","Carga","Desca
 const tbl=d.exs.length?h("div",{class:"tw"},h("table",{},h("thead",{},head),h("tbody",{},rows))):h("div",{class:"empty noprint"},"Nenhum exercício ainda. Toque em “＋ Adicionar exercício”.");
 sh.append(h("div",{class:"day"+(di===D.days.length-1?" last":"")},
 h("div",{class:"pronly phead"+(di?"":" first")},mini(D.logo,"Logo do personal"),h("div",{class:"who"},h("b",{},"Cliente: "),h("span",{class:"pnc"})," · ",h("b",{},"Personal: "),h("span",{class:"pnp"})," · ",h("b",{},"Início: "),h("span",{class:"pnd"})),mini(D.logo2,"Logo da academia")),
-h("div",{class:"dayh"},nm,h("button",{class:"noprint",onclick:()=>{if(D.days.length>=12){alert("Limite de 12 treinos.");return}D.days.splice(di+1,0,{nome:"Treino "+letra()+d.nome.replace(/^treino [a-z]\b/i,"").replace(/^(?!\s|$)/," · "),exs:copia(d.exs)});save();render()}},"Duplicar"),D.days.length>1?armBtn("Excluir treino",()=>{D.days.splice(di,1);save();render()},"noprint"):null),tbl,
+h("div",{class:"dayh"},nm,h("button",{class:"noprint",onclick:()=>{if(D.days.length>=12){alert("Limite de 12 treinos.");return}moveProx(di,1);D.days.splice(di+1,0,{nome:"Treino "+letra()+d.nome.replace(/^treino [a-z]\b/i,"").replace(/^(?!\s|$)/," · "),exs:copia(d.exs)});save();render()}},"Duplicar"),D.days.length>1?armBtn("Excluir treino",()=>{moveProx(di,-1);D.days.splice(di,1);if(atual().prox>=D.days.length)atual().prox=0;save();render()},"noprint"):null),tbl,
 h("button",{class:"add noprint",onclick:()=>{if(d.exs.length>=40){msg("Limite de 40 exercícios por treino.");alert("Limite de 40 exercícios por treino.");return}newEx={g:"",n:"",s:"",r:"",c:"",d:"",o:""};d.exs.push(newEx);save();render();const t=document.querySelector("[data-new]");if(t)t.focus()}},"＋ Adicionar exercício"),
 h("div",{class:"sign pronly"},h("div",{},"Assinatura do personal"),h("div",{},"Assinatura do cliente"))))});
 sh.append(h("div",{class:"noprint",style:"padding:0 16px 8px"},h("button",{onclick:()=>{if(D.days.length>=12){alert("Limite de 12 treinos.");return}D.days.push({nome:"Treino "+letra(),exs:[]});save();render()}},"＋ Novo treino")),
