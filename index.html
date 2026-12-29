@@ -722,7 +722,8 @@ if(lido()!==ultimo)recarregar();
 const k=await cofre("ler");if(!k){statusNuvem("Saia e entre de novo para continuar sincronizando.");return}
 for(let tentativa=0;tentativa<3;tentativa++){
 const rv=await lerNuvem(e,"/rev"),ids=Object.entries(marcas()).filter(p=>p[1]===1).map(p=>p[0]),texto=conteudo(DB),hl=await impressao(texto),mudou=hl!==e.base,vazio=semDados(DB);
-if(rv===null){if(vazio){statusNuvem("Nada para enviar ainda.");return}if(await enviar(e,k,1,texto,hl))return emDia(ids);continue}
+/* nuvem sem cópia: envia mesmo sem alunos, para o segundo aparelho pedir a mesma senha de proteção */
+if(rv===null){if(await enviar(e,k,1,texto,hl))return emDia(ids);continue}
 if(e.base&&rv===e.rev){if(!mudou)return emDia(ids);if(!vazio){if(await enviar(e,k,rv+1,texto,hl))return emDia(ids);continue}}
 const n=await lerNuvem(e);if(!n)continue;
 if(n.esquema>ESQUEMA){statusNuvem("Atualize o app neste aparelho para sincronizar.");return}
@@ -730,7 +731,8 @@ if(e.pend&&n.op===e.pend.op){e.rev=n.rev;e.base=e.pend.h;delete e.pend;gravaEst(
 let r;try{r=await abrirNuvem(n,k)}catch(x){statusNuvem("Não consegui abrir os dados da nuvem. Saia e entre de novo com a senha certa.");return}
 if(await impressao(conteudo(r))===hl){e.rev=n.rev;e.base=hl;delete e.pend;gravaEst(e);return emDia(ids)}
 const escolha=op&&op.escolha&&op.rev===n.rev?op.escolha:"";
-if(escolha==="local"){if(!guardarOutra(ser(r)))return;render();if(await enviar(e,k,n.rev+1,texto,hl))return emDia(ids);continue}
+/* a primeira cópia, ainda vazia, não é conflito para quem já tem dados */
+if(escolha==="local"||(!e.base&&n.rev===1&&!vazio&&semDados(r))){if(!guardarOutra(ser(r)))return;render();if(await enviar(e,k,n.rev+1,texto,hl))return emDia(ids);continue}
 const baixar=(e.base&&!mudou&&n.rev>e.rev)||(!e.base&&vazio);
 if(baixar||escolha==="nuvem"){if(!escolha&&digitando()){statusNuvem("Há novidades na nuvem. Entram quando você terminar de digitar.");agendarSync();return}
 if(escolha&&!guardarOutra(ser(DB)))return;if(await aplicar(r,e,n.rev,hl))return;continue}
