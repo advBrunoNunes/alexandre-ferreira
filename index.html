@@ -75,6 +75,14 @@ a.zap{font-weight:600;font-size:14px;padding:9px 14px;border-radius:8px;border:1
 .dia{display:flex;gap:6px;align-items:center}.dia span{width:32px}.dia input[type=time]{flex:1}
 .dia input[type=checkbox]{width:20px;height:20px}
 #rel{display:none}
+#modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.6);align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}
+#modal .caixa{background:#fff;color:#111827;border-radius:12px;padding:16px;width:100%;max-width:360px}
+#modal h2{margin:0 0 8px;font-size:18px}
+#modal input[type=password],#modal input[type=text]{width:100%;box-sizing:border-box;font-size:16px;padding:8px;border:1px solid #9ca3af;border-radius:8px;background:#fff;color:#111827}
+#modal label{display:block;margin-top:10px}
+#modal label.mostrar{display:flex;gap:6px;align-items:center}
+#modal .erro{margin-top:8px}
+a.guia{display:block;text-align:center;margin:12px 0;color:#c2410c;font-weight:600}
 .atencao{background:#fffbeb;border:1px solid #b45309;color:#92400e;border-radius:8px;padding:8px 10px;margin:8px 0;font-weight:600;font-size:13px;overflow-wrap:anywhere}
 .carga{display:grid;grid-template-columns:1fr 74px 74px;gap:6px;align-items:center;margin-top:6px}
 .parq{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}.parq span{flex:1}.parq select{width:86px;flex:none}
@@ -135,6 +143,7 @@ table{min-width:0}
 <div class="noprint" id="cards"></div>
 <div class="sheet" id="sheet"></div>
 <div id="rel"></div>
+<div id="modal" class="noprint" role="dialog" aria-modal="true" style="display:none"></div>
 </div>
 <datalist id="exlist"></datalist>
 <script>
@@ -228,7 +237,7 @@ const montaD=()=>{D={...copia(DB.perfil),...copia(atual().ficha)}};
 let DB=loadDB(),D,newEx=null,logoEl=null,logo2El=null;
 const abertos={alunos:true};
 montaD();persist();
-if(ilegivel&&!bloqueado)msg("Não consegui ler os dados salvos. Guardei uma cópia deles. Restaure o último backup em “Abrir arquivo”.");
+if(ilegivel&&!bloqueado)msg("Não consegui ler os dados salvos. Restaure o último backup em “Abrir arquivo”.");
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if(navigator.standalone===false)msg("Use sempre o mesmo lugar, de preferência o ícone da Tela de Início: o Safari e o ícone guardam dados separados.");
 function save(){atual().ficha=pick(D,FF);DB.perfil=pick(D,PF);return persist()}
@@ -254,7 +263,53 @@ function trocar(id){save();DB.ativo=id;tudo()}
 function adicionar(f){save();const a=novoAluno(f);DB.alunos.push(a);DB.ativo=a.id;tudo()}
 function arquivar(a){const igual=JSON.stringify(a.ficha);if(temTreino(a.ficha)&&!a.historico.some(v=>JSON.stringify(v.ficha)===igual))a.historico.unshift({id:uid(),data:hoje(),ficha:copia(a.ficha)})}
 const nomeDe=a=>a.ficha.cliente.trim()||"Aluno sem nome";
-function backup(){save();DB.backupEm=hoje();persist();const b=new Blob([JSON.stringify({tipo:"backup-fichas",...DB})],{type:"application/json"}),u=URL.createObjectURL(b),a=h("a",{href:u,download:"backup-fichas-"+hoje()+".json"});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),12e4);render();msg("Backup baixado. Guarde o arquivo fora deste aparelho.")}
+/* backup protegido por senha: PBKDF2 + AES-GCM; a senha nunca é gravada */
+const ITER=600000,MINSENHA=8;
+const b64=u=>{let t="";for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(t)};
+const deb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const limpaSenha=t=>t.normalize("NFC").replace(/[\u2018\u2019\u201a\u201b]/g,"'").replace(/[\u201c\u201d\u201e]/g,'"').replace(/\u2026/g,"...").replace(/\u2014/g,"--").replace(/[\u2012\u2013\u2015]/g,"-").trim();
+async function chave(senha,sal,iter){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(limpaSenha(senha)),"PBKDF2",false,["deriveKey"]);
+return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:sal,iterations:iter},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function cifrar(texto,senha){const sal=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+const d=await crypto.subtle.encrypt({name:"AES-GCM",iv},await chave(senha,sal,ITER),new TextEncoder().encode(texto));
+return JSON.stringify({tipo:"backup-fichas-protegido",v:1,iter:ITER,sal:b64(sal),iv:b64(iv),dados:b64(new Uint8Array(d))})}
+async function decifrar(x,senha){if(x.v!==1||!Number.isInteger(x.iter)||x.iter<1e5||x.iter>2e6||![x.sal,x.iv,x.dados].every(v=>typeof v==="string"&&v))throw new Error("formato");
+const d=await crypto.subtle.decrypt({name:"AES-GCM",iv:deb64(x.iv)},await chave(senha,deb64(x.sal),x.iter),deb64(x.dados));
+return JSON.parse(new TextDecoder().decode(d))}
+const fundo=v=>["bar","cards","sheet"].forEach(i=>document.getElementById(i).inert=v);
+function fecharModal(){fundo(false);const m=document.getElementById("modal");m.textContent="";m.style.display="none"}
+function modal(titulo,...k){const m=document.getElementById("modal");m.textContent="";fundo(true);m.style.display="flex";m.append(h("div",{class:"caixa"},h("h2",{},titulo),...k))}
+function campoSenha(rotulo,auto){return h("input",{type:"password","aria-label":rotulo,autocomplete:auto,autocapitalize:"off",autocorrect:"off",spellcheck:"false"})}
+const mostrar=(...campos)=>{const c=h("input",{type:"checkbox","aria-label":"Mostrar senha"});c.onchange=()=>campos.forEach(i=>i.type=c.checked?"text":"password");return h("label",{class:"mostrar"},c," Mostrar senha")};
+function backup(){save();
+if(bloqueado||(DB.alunos.every(emBranco)&&!DB.modelos.length&&!DB.bib.ex.length&&!DB.bib.frases.length)){alert("Não há dados para salvar neste aparelho, então nenhum arquivo foi criado. Se você esperava ver seus alunos, abra o app pelo ícone da Tela de Início ou restaure um backup em “Abrir arquivo”.");return}
+if(!(window.crypto&&crypto.subtle)){alert("Este navegador não permite criar o backup protegido. Abra o app pelo endereço https.");return}
+const s1=campoSenha("Senha do backup","off"),s2=campoSenha("Repita a senha","off"),erro=h("div",{class:"erro",role:"alert"}),ok=h("button",{class:"pri",type:"submit"},"Preparar backup");
+erro.style.display="none";const falha=t=>{erro.textContent=t;erro.style.display="block";ok.disabled=false;ok.textContent="Preparar backup"};
+const f=h("form",{},h("div",{class:"hint"},"Escolha uma senha com pelo menos "+MINSENHA+" caracteres. Sem a senha, ninguém recupera este arquivo: anote em um lugar seguro. Não use a senha sugerida pelo iPhone: digite a sua. Espaços no começo e no fim são ignorados."),
+h("label",{},"Senha"),s1,h("label",{},"Repita a senha"),s2,mostrar(s1,s2),erro,h("div",{class:"row"},ok,h("button",{type:"button",onclick:fecharModal},"Cancelar")));
+f.onsubmit=async e=>{e.preventDefault();if(ok.disabled)return;
+if(limpaSenha(s1.value).length<MINSENHA)return falha("A senha precisa de pelo menos "+MINSENHA+" caracteres.");
+if(limpaSenha(s1.value)!==limpaSenha(s2.value))return falha("As duas senhas estão diferentes.");
+ok.disabled=true;ok.textContent="Preparando…";erro.style.display="none";
+try{const base=lido();const t=await cifrar(JSON.stringify({tipo:"backup-fichas",...DB,backupEm:hoje()}),s1.value);if(f.isConnected)entregar(t,base)}catch(x){falha("Não foi possível preparar o backup.")}};
+modal("Backup com senha",f);s1.focus()}
+function entregar(t,base){const nome="backup-fichas-"+hoje()+"-"+new Date().toTimeString().slice(0,5).replace(":","h")+".json",arq=new File([t],nome,{type:"application/json"}),aviso=h("div",{class:"hint",role:"status"});
+const mudou=()=>{if(lido()===base)return false;fecharModal();if(lido()!==ultimo)recarregar();alert("Os dados mudaram em outra aba depois que o backup foi preparado. Faça o backup de novo.");return true};
+const feito=()=>{if(mudou())return;DB.backupEm=hoje();const ok=persist();render();fecharModal();if(ok||lido()===ultimo)msg("Backup protegido criado. Guarde o arquivo fora deste aparelho.")};
+const baixar=()=>{if(mudou())return;const u=URL.createObjectURL(arq),a=h("a",{href:u,download:nome});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),12e4);feito()};
+let pode=false;try{pode=navigator.maxTouchPoints>0&&!!navigator.share&&navigator.canShare({files:[arq]})}catch(e){}
+const guardar=()=>mudou()||navigator.share({files:[arq]}).then(feito,e=>{if(e&&e.name==="AbortError")return;aviso.textContent="Não foi possível compartilhar. Use “Baixar arquivo”."});
+modal("Backup pronto",h("div",{class:"hint"},pode?"Toque em “Guardar arquivo” e escolha “Salvar em Arquivos” (iCloud Drive).":"Baixe o arquivo e guarde fora deste aparelho."),aviso,
+h("div",{class:"row"},pode?h("button",{class:"pri",onclick:guardar},"Guardar arquivo"):null,h("button",{class:pode?"":"pri",onclick:baixar},"Baixar arquivo"),h("button",{onclick:fecharModal},"Cancelar")))}
+function pedirSenha(x){const s=campoSenha("Senha do arquivo","off"),erro=h("div",{class:"erro",role:"alert"}),ok=h("button",{class:"pri",type:"submit"},"Abrir backup");erro.style.display="none";
+const f=h("form",{},h("div",{class:"hint"},"Este backup é protegido. Digite a senha usada quando ele foi criado."),h("label",{},"Senha"),s,mostrar(s),erro,h("div",{class:"row"},ok,h("button",{type:"button",onclick:fecharModal},"Cancelar")));
+f.onsubmit=async e=>{e.preventDefault();if(ok.disabled)return;ok.disabled=true;ok.textContent="Abrindo…";erro.style.display="none";let d=null;
+try{d=await decifrar(x,s.value)}catch(_){}
+if(!f.isConnected)return;
+if(!d||d.tipo!=="backup-fichas"||!Array.isArray(d.alunos)){erro.textContent="Senha incorreta ou arquivo danificado. Nada foi alterado.";erro.style.display="block";ok.disabled=false;ok.textContent="Abrir backup";return}
+fecharModal();try{restaurar(d)}catch(_){msg("Não foi possível restaurar o backup. Nada foi alterado.")}};
+modal("Abrir backup",f);s.focus()}
 function importarFicha(x){save();const full=clean(x),f=fichaDe(x),nome=f.cliente.trim().toLowerCase();
 const primeira=DB.alunos.length===1&&vazio(atual().ficha)&&!atual().historico.length;vista="fichas";
 const igual=nome&&DB.alunos.find(a=>a.ficha.cliente.trim().toLowerCase()===nome);
@@ -263,14 +318,20 @@ else if(emBranco(atual()))atual().ficha=f;
 else{const a=novoAluno(f);DB.alunos.push(a);DB.ativo=a.id}
 if(primeira){const antes=DB.perfil;DB.perfil=copia(pick(full,PF));["personal","cref","logo2"].forEach(k=>{if(!DB.perfil[k])DB.perfil[k]=antes[k]})}else["personal","cref","logo2"].forEach(k=>{if(!DB.perfil[k]&&full[k])DB.perfil[k]=full[k]});
 tudo();msg("Ficha aberta.")}
-function openFile(f){if(!f)return;f.text().then(t=>{try{const x=JSON.parse(t);
-if(x&&x.tipo==="backup-fichas"&&Array.isArray(x.alunos)){if(!confirm("Restaurar o backup? Todos os alunos, modelos e a biblioteca deste aparelho serão substituídos pelos do arquivo."))return;
-const novo=cleanDB(x);if(!bloqueado){save();try{localStorage.setItem(KEYDB+"_antes",ser(DB))}catch(e){if(!confirm("Não há espaço para guardar uma cópia dos dados atuais. Restaurar mesmo assim?"))return}}
+function voltarRestauracao(){let x=null;try{x=JSON.parse(localStorage.getItem(KEYDB+"_antes"))}catch(e){}
+if(!x||!Array.isArray(x.alunos)){msg("Não encontrei a cópia anterior.");return}
+restaurar(x,"Voltar aos dados de antes da última restauração, com "+lista(x.alunos).length+" aluno(s)? Os dados atuais serão substituídos.")}
+function restaurar(x,pergunta){if(!confirm(pergunta||"Restaurar o backup"+(x.backupEm?" de "+dmy(x.backupEm):"")+", com "+lista(x.alunos).length+" aluno(s)? Os "+DB.alunos.length+" aluno(s), modelos e a biblioteca deste aparelho serão substituídos."))return;
+const novo=cleanDB(x);let semCopia=false;if(!bloqueado){save();try{localStorage.setItem(KEYDB+"_antes",ser(DB))}catch(e){if(!confirm("Não há espaço para guardar uma cópia dos dados atuais. Restaurar mesmo assim?"))return;semCopia=true}}
 const antigo=DB,travado=bloqueado;let ok=false;try{bloqueado="";DB=novo;ok=tudo()}catch(e){DB=antigo;bloqueado=travado;tudo();throw e}
-if(ok){limparRascunhos();render();msg("Backup restaurado.")}else{DB=antigo;bloqueado=travado;tudo();msg("Não foi possível gravar neste aparelho. O backup NÃO foi restaurado.")}}
-else if(x&&Array.isArray(x.days))importarFicha(x);else throw 0}catch(e){msg("Este arquivo não é uma ficha nem um backup. Nada foi alterado.")}})}
+if(ok){if(semCopia)localStorage.removeItem(KEYDB+"_antes");limparRascunhos();render();msg(pergunta?"Dados anteriores de volta.":"Backup restaurado.")}else{DB=antigo;bloqueado=travado;tudo();msg("Não foi possível gravar neste aparelho. O backup NÃO foi restaurado.")}}
+function openFile(f){if(!f)return;f.text().then(t=>{try{const x=JSON.parse(t);
+if(x&&x.tipo==="backup-fichas-protegido")pedirSenha(x);
+else if(x&&x.tipo==="backup-fichas"&&Array.isArray(x.alunos))restaurar(x);
+else if(x&&Array.isArray(x.days))importarFicha(x);else throw 0}catch(e){msg("Este arquivo não é uma ficha nem um backup. Nada foi alterado.")}},()=>msg("Não consegui ler o arquivo. Se ele está no iCloud, baixe-o no app Arquivos e tente de novo."))}
 function card(id,titulo,...k){const d=h("details",{class:"card"},h("summary",{},titulo),h("div",{class:"in"},...k));d.open=!!abertos[id];d.ontoggle=()=>{abertos[id]=d.open};return d}
 const linha=(texto,...botoes)=>h("div",{class:"item"},h("span",{},texto),...botoes);
+const temCopia=()=>{try{return!!localStorage.getItem(KEYDB+"_antes")}catch(e){return false}};
 function cardAlunos(){const a=atual();
 const s=h("select",{id:"quem","aria-label":"Aluno"},DB.alunos.slice().sort((x,y)=>nomeDe(x).localeCompare(nomeDe(y),"pt-BR")).map(x=>h("option",{value:x.id},nomeDe(x))));s.value=a.id;s.onchange=()=>trocar(s.value);
 const dias=DB.backupEm?Math.round((new Date(hoje())-new Date(DB.backupEm))/864e5):null;
@@ -284,7 +345,7 @@ a.historico.length?a.historico.map(v=>linha(dmy(v.data)+" · "+v.ficha.days.map(
 h("button",{onclick:()=>{if(!confirm("Voltar a esta ficha? A atual vai para o histórico."))return;save();const x=atual();arquivar(x);x.ficha={...copia(v.ficha),cliente:x.ficha.cliente};x.prox=0;tudo()}},"Usar"),
 armBtn("Excluir",()=>{a.historico=a.historico.filter(y=>y.id!==v.id);persist();render()}))):h("div",{class:"hint"},"Nenhuma ainda. Use “Novo ciclo” quando for trocar o treino."),
 h("div",{class:"hint"},dias===null?"Você ainda não fez backup. Os dados existem só neste aparelho.":"Último backup: "+dmy(DB.backupEm)+(dias>=7?" (há "+dias+" dias, faça outro)":"")),
-h("div",{class:"row"},h("button",{onclick:backup},"Backup de tudo"),h("button",{onclick:saveFile},"Salvar só esta ficha")))}
+h("div",{class:"row"},h("button",{onclick:backup},"Backup de tudo"),h("button",{onclick:saveFile},"Salvar só esta ficha"),temCopia()?h("button",{onclick:voltarRestauracao},"Desfazer restauração"):null))}
 function cardModelos(){const n=h("input",{type:"text",maxlength:80,placeholder:"Nome do modelo, ex.: Hipertrofia iniciante","aria-label":"Nome do modelo"});
 return card("modelos","Modelos de treino ("+DB.modelos.length+")",h("div",{class:"row"},n),
 h("div",{class:"row"},h("button",{onclick:()=>{if(!n.value.trim()){alert("Dê um nome ao modelo.");return}if(!D.days.some(d=>d.exs.length)){alert("Adicione exercícios antes de salvar o modelo.");return}const nome=n.value.trim(),ja=DB.modelos.find(m=>m.nome.toLowerCase()===nome.toLowerCase());if(ja&&!confirm("Já existe o modelo "+ja.nome+". Substituir?"))return;if(ja)ja.days=copia(D.days);else DB.modelos.push({id:uid(),nome,days:copia(D.days)});save();render();msg("Modelo salvo.")}},"Salvar estes treinos como modelo")),
@@ -339,7 +400,9 @@ dia.append(bloco)})})}
 addEventListener("beforeprint",paginar);
 let vista="hoje",diaVisto=hoje(),cargasDe="",exVisto="",compA="",compB="";
 const rascunho={};
-const limparRascunhos=()=>Object.keys(rascunho).forEach(k=>delete rascunho[k]);
+try{Object.assign(rascunho,JSON.parse(sessionStorage.getItem("ficha_rascunho")))}catch(e){}
+const guardarRascunho=()=>{try{sessionStorage.setItem("ficha_rascunho",JSON.stringify(rascunho))}catch(e){}};
+const limparRascunhos=()=>{Object.keys(rascunho).forEach(k=>delete rascunho[k]);guardarRascunho()};
 function treinoDe(a){const r=presencaHoje(a);if(!r)return a.prox;if(r.idx!==undefined)return r.idx;const i=fichaDoAluno(a).days.findIndex(d=>d.nome===r.treino);return i<0?r.antes:i}
 function restricoes(a){const x=a.saude,r=[];if(x.parq.includes("s"))r.push("PAR-Q com resposta “sim”");SAUDE.slice(0,4).forEach(([k,l])=>{if(x[k].trim()&&!/^(n[aã]o|nenhuma?|nega|nada|n\/?a|-)\.?$/i.test(x[k].trim()))r.push(l+": "+x[k].trim())});return r}
 const alertaSaude=a=>restricoes(a).length?h("div",{class:"atencao"},"⚠ Atenção: "+restricoes(a).join(" · ")):null;
@@ -353,14 +416,14 @@ const ja=a.cargas.find(c=>c.data===hoje()&&c.treino===d.nome&&(c.idx===undefined
 const linhasEx=exs.map(e=>{const oc=vistos[nk(e.n)]||0;vistos[nk(e.n)]=oc+1;const u=ja?ja.itens.find(mesmoEx(e.n,oc)):ultimaCarga(a,e.n,oc);
 const kg=h("input",{type:"text",inputmode:"decimal",placeholder:"kg","aria-label":"Carga de "+e.n}),rp=h("input",{type:"text",maxlength:40,placeholder:e.r||"reps","aria-label":"Repetições de "+e.n});
 if(u){kg.value=u.kg?String(u.kg).replace(".",","):"";rp.value=u.reps}
-const chave="c|"+a.id+"|"+ti+"|"+d.nome+"|"+nk(e.n)+"|"+oc,r=rascunho[chave];if(r&&r.dia===hoje()){kg.value=r.v[0];rp.value=r.v[1]}kg.oninput=rp.oninput=()=>{rascunho[chave]={dia:hoje(),v:[kg.value,rp.value]}};
+const chave="c|"+a.id+"|"+ti+"|"+d.nome+"|"+nk(e.n)+"|"+oc,r=rascunho[chave];if(r&&r.dia===hoje()){kg.value=r.v[0];rp.value=r.v[1]}kg.oninput=rp.oninput=()=>{rascunho[chave]={dia:hoje(),v:[kg.value,rp.value]};guardarRascunho()};
 return{n:e.n.trim(),oc,chave,kg,rp,el:h("div",{class:"carga"},h("span",{},e.n),kg,rp)}});
 return h("div",{},h("div",{class:"hint"},d.nome+(ja?". Estes são os valores salvos hoje.":". Os campos já vêm com a última carga registrada.")),linhasEx.map(l=>l.el),
 h("div",{class:"row"},h("button",{class:"pri",onclick:()=>{if(virou())return;
 const itens=linhasEx.map(l=>({n:l.n,kg:lerValor(l.kg.value),reps:l.rp.value.trim(),...(l.oc?{oc:l.oc}:{})})).filter(i=>i.kg||i.reps);
 if(!itens.length){alert("Preencha a carga ou as repetições de pelo menos um exercício.");return}
 a.cargas=a.cargas.filter(c=>c!==ja);a.cargas.unshift({id:uid(),data:hoje(),treino:d.nome,idx:ti,itens});a.cargas.length=Math.min(a.cargas.length,200);
-const ok=persist();if(ok){linhasEx.forEach(l=>delete rascunho[l.chave]);cargasDe=""}render();if(ok)msg("Cargas registradas.")}},"Salvar cargas")))}
+const ok=persist();if(ok){linhasEx.forEach(l=>delete rascunho[l.chave]);guardarRascunho();cargasDe=""}render();if(ok)msg("Cargas registradas.")}},"Salvar cargas")))}
 function grafico(pts){const NS="http://www.w3.org/2000/svg",el=(t,at,texto)=>{const e=document.createElementNS(NS,t);Object.entries(at).forEach(([k,v])=>e.setAttribute(k,v));if(texto!=null)e.textContent=texto;return e};
 const svg=el("svg",{viewBox:"0 0 320 130",class:"graf",role:"img","aria-label":"Evolução da carga"}),vs=pts.map(p=>p.kg),mi=Math.min(...vs),ma=Math.max(...vs);
 const x=i=>pts.length>1?20+i*280/(pts.length-1):160,y=v=>ma===mi?65:105-(v-mi)*80/(ma-mi);
@@ -390,14 +453,14 @@ h("div",{class:"sign rel"},h("div",{},"Assinatura do personal"),h("div",{},"Assi
 document.documentElement.style.setProperty("--pbg","#fff");document.body.classList.add("imp-aval");document.title="Avaliação física - "+nomeDe(a);window.print()}
 function cardAvaliacao(){const a=atual(),av=[...a.avaliacoes].sort((x,y)=>x.data.localeCompare(y.data)),ult=av[av.length-1];
 const ra=(rascunho["a|"+a.id]||{}).dia===hoje()?rascunho["a|"+a.id]:(rascunho["a|"+a.id]={dia:hoje()});
-const data=h("input",{type:"date","aria-label":"Data da avaliação"});data.value=ra.data||hoje();data.onchange=data.oninput=()=>{ra.data=data.value};
-const campos=MEDIDAS.map(([k,l])=>{const i=h("input",{type:"text",inputmode:"decimal","aria-label":l});if(k==="altura"&&ult&&ult.altura)i.value=String(ult.altura).replace(".",",");if(ra[k]!==undefined)i.value=ra[k];i.oninput=()=>{ra[k]=i.value};return{k,i,el:h("div",{},h("label",{},l),i)}});
+const data=h("input",{type:"date","aria-label":"Data da avaliação"});data.value=ra.data||hoje();data.onchange=data.oninput=()=>{ra.data=data.value;guardarRascunho()};
+const campos=MEDIDAS.map(([k,l])=>{const i=h("input",{type:"text",inputmode:"decimal","aria-label":l});if(k==="altura"&&ult&&ult.altura)i.value=String(ult.altura).replace(".",",");if(ra[k]!==undefined)i.value=ra[k];i.oninput=()=>{ra[k]=i.value;guardarRascunho()};return{k,i,el:h("div",{},h("label",{},l),i)}});
 const salvar=()=>{const v={id:uid(),data:data.value,...Object.fromEntries(campos.map(c=>[c.k,lerValor(c.i.value)]))};
 v.altura=emCm(v.altura);
 if(!v.data){alert("Informe a data.");return}
 if(!campos.some(c=>c.k!=="altura"&&v[c.k])){alert("Preencha pelo menos uma medida além da altura.");return}
 if(a.avaliacoes.some(o=>o.data===v.data)&&!confirm("Já existe uma avaliação em "+dmy(v.data)+". Substituir?"))return;
-a.avaliacoes=a.avaliacoes.filter(o=>o.data!==v.data);a.avaliacoes.push(v);compA=compB="";const ok=persist();if(ok)delete rascunho["a|"+a.id];render();if(ok)msg("Avaliação salva.")};
+a.avaliacoes=a.avaliacoes.filter(o=>o.data!==v.data);a.avaliacoes.push(v);compA=compB="";const ok=persist();if(ok){delete rascunho["a|"+a.id];guardarRascunho()}render();if(ok)msg("Avaliação salva.")};
 let comparar=null;
 if(ult){const y=av.find(v=>v.id===compB)||ult,x=av.find(v=>v.id===compA)||(av.length>1?av[av.length-2]:null);
 const esc=(rot,atualId,fn)=>{const s=h("select",{"aria-label":rot},av.map(v=>h("option",{value:v.id},dmy(v.data))));s.value=atualId;s.onchange=()=>{fn(s.value);render()};return s};
@@ -499,6 +562,7 @@ logoRow("logo","do personal"),logoRow("logo2","da academia"),
 D.logo||D.logo2?h("div",{class:"row"},h("label",{style:"margin:0"},"Altura das logos"),rg):null);
 listas();
 const cards=document.getElementById("cards");cards.textContent="";if(vista==="hoje")cards.append(...telaHoje());else cards.append(h("div",{id:"alerta"},alertaSaude(atual())),cardAlunos(),cardAgenda(),cardSaude(),cardCargas(),cardAvaliacao(),cardModelos(),cardBib(),ap);
+cards.append(h("a",{href:"guia.html",class:"guia noprint"},"Guia de uso"));
 const sh=document.getElementById("sheet");sh.textContent="";sh.classList.toggle("oculta",vista==="hoje");
 logoEl=h("img",{alt:"Logo do personal"});logo2El=h("img",{alt:"Logo da academia"});
 sh.append(h("div",{class:"band"},logoEl,h("div",{class:"tt"},h("h1",{},"FICHA DE TREINO"),h("span",{},"Musculação")),logo2El),
