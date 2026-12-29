@@ -85,6 +85,7 @@ a.zap{font-weight:600;font-size:14px;padding:9px 14px;border-radius:8px;border:1
 #nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;background:#0b0b0d;border-top:2px solid #d4a63c;padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
 #nav button{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:#a1a1aa;font-size:12px;padding:6px 2px}
 #nav button.ativa{color:#f0c864}
+.colunas{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}.colunas label{display:flex;align-items:center;gap:6px;margin:0;padding:4px 0}
 #nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* menu some só com o teclado aberto; caixas, cores, datas e controles não abrem teclado */
 @media(max-width:700px),(max-height:500px){body:has(input:not([type=checkbox],[type=color],[type=range],[type=file],[type=date],[type=time]):focus,textarea:focus) #nav{display:none}}
@@ -181,6 +182,7 @@ table{min-width:0}
 <div id="modal" class="noprint" role="dialog" aria-modal="true" style="display:none"></div>
 </div>
 <datalist id="exlist"></datalist>
+<script src="pdf.js"></script>
 <script>
 const LIB={
 "COSTAS":["Puxada na frente","Barra fixa","Remada alta","Remada baixa","Remada unilateral com halteres","Remada curvada com barra","Remada sentada com apoio no peito","Pulldown com corda","Levantamento terra"],
@@ -491,6 +493,38 @@ const bloco=h("div",{class:"cont pronly"},cab,h("div",{class:"dayh"},h("span",{c
 if(k===partes.length-2){dia.querySelector(".sign").classList.add("fora");bloco.append(h("div",{class:"sign pronly"},h("div",{},"Assinatura do personal"),h("div",{},"Assinatura do cliente")))}
 dia.append(bloco)})})}
 addEventListener("beforeprint",paginar);
+/* exportação: estilo, folha e tabela ficam guardados neste aparelho */
+const KEYPDF="ficha_pdf";
+function imprimirFicha(){fecharModal();document.body.classList.remove("imp-aval");upd();applyTheme();window.print()}
+function telaExportar(){upd();
+const F=window.FichaPDF;if(!F){imprimirFicha();return}
+let op={estilo:"classico",folha:"empe",letra:"normal",colunas:F.COLUNAS.map(c=>c[0])};
+try{if(Object.keys(TH0).some(k=>D.theme[k]!==TH0[k]))op.estilo="ficha";
+const g=JSON.parse(localStorage.getItem(KEYPDF))||{};if(F.ESTILOS[g.estilo])op.estilo=g.estilo;if(g.folha==="deitada")op.folha=g.folha;if(F.LETRAS[g.letra])op.letra=g.letra;if(Array.isArray(g.colunas))op.colunas=g.colunas}catch(e){}
+const nome=("Ficha - "+(D.cliente.trim()||"aluno")).replace(/[\\/:*?"<>|]+/g," ").slice(0,80)+".pdf";
+let arquivo=null,vez=0;
+const estado=h("div",{class:"hint",role:"status"}),compartilhar=h("button",{type:"button",class:"pri"},"Compartilhar"),baixar=h("button",{type:"button"},"Baixar PDF");
+const podeEnviar=()=>{try{return !!navigator.canShare&&navigator.canShare({files:[new File(["x"],"a.pdf",{type:"application/pdf"})]})}catch(e){return false}};
+const temShare=podeEnviar();
+const gerar=async()=>{const n=++vez;arquivo=null;compartilhar.disabled=baixar.disabled=true;estado.textContent="Preparando o PDF...";
+try{localStorage.setItem(KEYPDF,JSON.stringify(op))}catch(e){}
+try{const ficha=clean(D),t=ficha.theme;t.bandt=legivel(t.band,t.bandt);t.tht=legivel(t.th,t.tht);const r=await F.gerar(ficha,op);if(n!==vez)return;arquivo=new File([r.blob],nome,{type:"application/pdf"});
+estado.textContent="PDF pronto: "+r.paginas+(r.paginas===1?" folha.":" folhas.");compartilhar.disabled=baixar.disabled=false}
+catch(e){if(n===vez)estado.textContent="Não consegui gerar o PDF. Use “Imprimir”."}};
+compartilhar.onclick=async()=>{if(!arquivo)return;try{await navigator.share({files:[arquivo]})}catch(e){if(e&&e.name!=="AbortError")estado.textContent="Não consegui compartilhar. Toque em “Baixar PDF” e anexe no WhatsApp."}};
+baixar.onclick=()=>{if(!arquivo)return;const u=URL.createObjectURL(arquivo),a=h("a",{href:u,download:nome});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+const escolha=(rotulo,k,opcoes)=>{const c=h("select",{"aria-label":rotulo},opcoes.map(([v,t])=>h("option",{value:v},t)));c.value=op[k];c.onchange=()=>{op[k]=c.value;gerar()};return[h("label",{},rotulo),c]};
+const colunas=h("div",{class:"colunas"},F.COLUNAS.filter(c=>c[0]!=="ex").map(([k,t])=>{const c=h("input",{type:"checkbox"});c.checked=op.colunas.includes(k);c.onchange=()=>{op.colunas=c.checked?[...op.colunas,k]:op.colunas.filter(x=>x!==k);gerar()};return h("label",{},c," ",t)}));
+modal("Exportar a ficha",
+escolha("Estilo","estilo",Object.entries(F.ESTILOS).map(([v,e])=>[v,e.nome])),
+escolha("Folha","folha",[["empe","Em pé (vertical)"],["deitada","Deitada (horizontal)"]]),
+escolha("Tamanho da letra da tabela","letra",[["pequena","Pequena"],["normal","Normal"],["grande","Grande"]]),
+h("label",{},"Colunas da tabela"),colunas,estado,
+h("div",{class:"row"},temShare?compartilhar:null,baixar),
+h("div",{class:"hint"},temShare?"Para enviar ao aluno: Compartilhar → WhatsApp → escolha o contato.":"Para enviar ao aluno: baixe o PDF e anexe na conversa do WhatsApp."),
+h("div",{class:"row"},h("button",{type:"button",onclick:imprimirFicha},"Imprimir (modelo antigo)"),h("button",{type:"button",onclick:fecharModal},"Fechar")));
+if(!temShare)baixar.className="pri";
+gerar()}
 let vista="hoje",diaVisto=hoje(),cargasDe="",exVisto="",compA="",compB="";
 const rascunho={};
 try{Object.assign(rascunho,JSON.parse(sessionStorage.getItem("ficha_rascunho")))}catch(e){}
@@ -811,7 +845,7 @@ h("div",{class:"row"},h("button",{class:"pri",onclick:backup},"Backup de tudo"),
 function render(){
 document.body.classList.remove("imp-aval");
 const bar=document.getElementById("bar");bar.textContent="";
-if(vista==="fichas")bar.append(h("button",{class:"pri",onclick:()=>{document.body.classList.remove("imp-aval");upd();applyTheme();window.print()}},"Exportar PDF"));
+if(vista==="fichas")bar.append(h("button",{class:"pri",onclick:telaExportar},"Exportar PDF"));
 pintaTopo();
 const pr=h("div",{class:"row"},Object.keys(PRE).map(n=>h("button",{onclick:()=>{D.theme={...PRE[n]};save();render()}},n)));
 const cg=h("div",{class:"cgrid"},Object.keys(TL).map(k=>{const c=h("input",{type:"color","aria-label":TL[k]});c.value=D.theme[k];c.oninput=()=>{D.theme[k]=c.value;applyTheme();save()};return h("div",{},h("label",{},TL[k]),c)}));
@@ -844,7 +878,7 @@ h("div",{class:"dayh"},nm,h("button",{class:"noprint",onclick:()=>{if(D.days.len
 h("button",{class:"add noprint",onclick:()=>{if(d.exs.length>=40){msg("Limite de 40 exercícios por treino.");alert("Limite de 40 exercícios por treino.");return}newEx={g:"",n:"",s:"",r:"",c:"",d:"",o:""};d.exs.push(newEx);save();render();const t=document.querySelector("[data-new]");if(t)t.focus()}},"＋ Adicionar exercício"),
 h("div",{class:"sign pronly"},h("div",{},"Assinatura do personal"),h("div",{},"Assinatura do cliente"))))});
 sh.append(h("div",{class:"noprint",style:"padding:0 16px 8px"},h("button",{onclick:()=>{if(D.days.length>=12){alert("Limite de 12 treinos.");return}D.days.push({nome:"Treino "+letra(),exs:[]});save();render()}},"＋ Novo treino")),
-h("div",{class:"foot noprint"},(NUVEM.banco&&est()?"Sincronização ligada: faça backup mesmo assim.":"Os dados ficam apenas neste aparelho: faça backup com frequência.")+" Para o cliente, use “Exportar PDF” e, na janela de impressão, “Salvar como PDF”."));
+h("div",{class:"foot noprint"},(NUVEM.banco&&est()?"Sincronização ligada: faça backup mesmo assim.":"Os dados ficam apenas neste aparelho: faça backup com frequência.")+" Para o cliente, use “Exportar PDF”."));
 setLogo();applyTheme();upd();pintaCaixa()}
 if(NUVEM.banco&&est()&&!ilegivel)msg("");
 render();
