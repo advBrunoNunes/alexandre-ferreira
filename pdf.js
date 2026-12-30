@@ -29,7 +29,7 @@ function quebrar(texto,max,tam,neg){const saida=[];
 /* texto de uma célula: se uma palavra não cabe na coluna, diminui a letra dessa célula, até 70% */
 function celula(texto,max,tam,neg,menor=0.7){
   const maior=Math.max(0,...limpar(texto).replace(/[-\/–]/g,"$& ").split(/\s+/).map(p=>largura(p,tam,neg)));let corpo=tam;
-  if(maior>max){const c=Math.floor(tam*max/maior*100)/100;if(c>=Math.max(6,tam*menor))corpo=c}
+  if(maior>max){const c=Math.floor(tam*max/maior*100)/100;if(c>=Math.max(menor<0.7?6:6.5,tam*menor))corpo=c}
   return{corpo,linhas:quebrar(texto,max,corpo,neg)}}
 const hexa=t=>{let s="";for(const c of t){const n=EXTRA[c]||c.charCodeAt(0);s+=(n<256?n:63).toString(16).padStart(2,"0")}return "<"+s+">"};
 const rgb=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(" ");
@@ -75,7 +75,7 @@ async function gerar(F,op){
     escreve("Musculação",x,meio+14,9,false,E.titulo);
     y+=alt;traco(M,y+1,M+util,y+1,E.filete,2);y+=junto?10:16;
   }
-  const linhasCont=(()=>{const t="Cliente: "+(F.cliente||"")+"  ·  Personal: "+(F.personal||"")+(F.cref?" · CREF "+F.cref:"")+(F.inicio?"  ·  Início: "+data(F.inicio):"");
+  const linhasCont=(()=>{const t="Cliente: "+(F.cliente||"")+"  ·  Personal: "+(F.personal||"")+(F.inicio?"  ·  Início: "+data(F.inicio):"");
     return quebrar(t,util,9,false)})();
   function continuacao(){
     novaPagina();
@@ -84,7 +84,7 @@ async function gerar(F,op){
   }
   const cabe=h=>y+h<=H-M;
   function campos(){
-    const lista=[["Cliente",F.cliente],["Personal / professor",F.personal],["CREF",F.cref],["Academia",F.academia],["Objetivo",F.objetivo],["Início",data(F.inicio)],["Reavaliação",data(F.reavaliacao)]].filter(c=>!junto||c[1]);
+    const lista=[["Cliente",F.cliente],["Personal / professor",F.personal],["Academia",F.academia],["Objetivo",F.objetivo],["Início",data(F.inicio)],["Reavaliação",data(F.reavaliacao)]].filter(c=>!junto||c[1]);
     const n=deitada||junto?4:3,cw=(util-(n-1)*12)/n;
     for(let i=0;i<lista.length;i+=n){
       const grupo=lista.slice(i,i+n).map(c=>[c[0],quebrar(c[1]||"",cw,10,false)]),linhas=Math.max(1,...grupo.map(g=>g[1].length)),h=12+linhas*13+(junto?3:7);
@@ -107,36 +107,31 @@ async function gerar(F,op){
   function topoTabela(){ret(M,y,util,altTh,E.th);let x=M;for(const c of cols){escreve(c.t,x+3,y+altTh/2+corpoTh*0.35,+corpoTh.toFixed(2),true,E.tht);x+=c.w}grade(y,altTh);y+=altTh}
   const altTitulo=t=>quebrar(t,util,junto?11.5:14,true).length*(junto?14:18)+4;
   function titulo(t){for(const l of quebrar(t,util,junto?11.5:14,true)){y+=junto?14:18;escreve(l,M,y-4,junto?11.5:14,true,E.tx)}y+=4}
-  const ALT_ASSINA=46;
-  function assinaturas(){const w=(util-40)/2;y+=34;traco(M,y,M+w,y,E.tx);traco(M+util-w,y,M+util,y,E.tx);
-    [["Assinatura do personal",M],["Assinatura do cliente",M+util-w]].forEach(([t,x])=>escreve(t,x+(w-largura(t,9,false))/2,y+11,9,false,E.tx));y+=12}
 
   cabecalho();campos();
   F.days.forEach((d,di)=>{
     /* linha mais alta que uma folha é dividida: nada pode passar da margem de baixo */
-    const nomeDia=d.nome||"",livre=H-2*M-(linhasCont.length*11+16)-altTitulo(nomeDia+" (continuação)")-altTh-(junto?0:ALT_ASSINA)-2*folga,cabem=Math.max(1,Math.floor(livre/entre));
+    const nomeDia=d.nome||"",livre=H-2*M-(linhasCont.length*11+16)-altTitulo(nomeDia+" (continuação)")-altTh-2*folga,cabem=Math.max(1,Math.floor(livre/entre));
     const linhas=d.exs.flatMap((e,i)=>{const v={n:String(i+1),g:e.g,ex:e.n,s:e.s,r:e.r,c:e.c,d:e.d,o:e.o};
       const cel=cols.map(c=>{const x=celula(v[c.k]||"",c.w-6,tam,c.k==="ex",c.k==="g"?0.55:0.7),nb=x.linhas.length;if(c.k==="ex"&&e.rot){const m=celula(e.rot,c.w-6,x.corpo,false);x.linhas=x.linhas.concat(m.linhas)}return {...x,nb}}),total=Math.max(...cel.map(x=>x.linhas.length)),partes=[];
       for(let k=0;k<total;k+=cabem)partes.push({lig:e.lig,cab:e.cab&&!k,cel:cel.map(x=>({corpo:x.corpo,nb:x.nb-k,linhas:x.linhas.slice(k,k+cabem)})),h:Math.min(cabem,total-k)*entre+2*folga});
       return partes});
     /* exercícios ligados ficam juntos na mesma folha, quando cabem; o título acompanha o conjunto */
     const altBloco=i=>{let h=linhas[i].h,k=i+1;if(!linhas[i].cab)return h;while(k<linhas.length&&linhas[k].lig&&!linhas[k].cab)h+=linhas[k++].h;
-      return h>livre?linhas[i].h:h+(!junto&&k===linhas.length?ALT_ASSINA:0)};
+      return h>livre?linhas[i].h:h};
     if(di&&!junto)continuacao();
-    const primeira=linhas.length?altBloco(0)+altTh:0,precisa=altTitulo(nomeDia)+primeira+(!junto&&linhas.length<2?ALT_ASSINA:0);
+    const primeira=linhas.length?altBloco(0)+altTh:0,precisa=altTitulo(nomeDia)+primeira;
     if(!cabe(precisa))continuacao();
     titulo(nomeDia);
     if(linhas.length)topoTabela();
     linhas.forEach((l,i)=>{
-      const extra=!junto&&i===linhas.length-1?ALT_ASSINA:0;
-      if(!cabe(Math.max(altBloco(i),l.h+extra))){continuacao();titulo(nomeDia+" (continuação)");topoTabela()}
+      if(!cabe(Math.max(altBloco(i),l.h))){continuacao();titulo(nomeDia+" (continuação)");topoTabela()}
       ret(M,y,util,l.h,i%2?E.zebra:E.linha);
       let x=M;l.cel.forEach((c,k)=>{c.linhas.forEach((t,j)=>escreve(t,x+3,y+folga+tam*0.95+j*entre,c.corpo,cols[k].k==="ex"&&j<c.nb,E.rt));x+=cols[k].w});
       grade(y,l.h);if(l.lig)ret(M-5,y+(l.cab?3:0),3.5,l.h-(l.cab?3:0),"#d4a63c");y+=l.h;
     });
-    if(junto)y+=10;else{if(!cabe(ALT_ASSINA))continuacao();assinaturas()}
+    if(junto)y+=10;
   });
-  if(junto){if(!cabe(ALT_ASSINA))continuacao();assinaturas()}
   /* explicação só dos métodos usados nesta ficha */
   const usados=[...new Set(F.days.flatMap(d=>d.exs.map(e=>e.m)).filter(m=>m&&op.metodos&&op.metodos[m]))];
   if(usados.length){const textos=usados.map(m=>quebrar(m+": "+op.metodos[m],util,10,false));
