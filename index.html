@@ -96,6 +96,9 @@ a.zap{font-weight:600;font-size:14px;padding:9px 14px;border-radius:8px;border:1
 .junto-de{display:flex;align-items:center;gap:6px;margin:0;padding:7px 0;font-size:12px;text-transform:none}
 tr.grupo-ex td.n{border-left:5px solid #d4a63c}
 .exop small{display:block;font-weight:400;color:#6b7280;margin-top:2px}
+@media screen and (max-width:600px){td.grp{width:102px;min-width:102px}td.grp select{font-size:10px;padding-left:2px;padding-right:0}td.exn{min-width:184px!important}}
+@media screen and (max-width:360px){td.grp{width:96px;min-width:96px}td.exn{min-width:150px!important}}
+@media screen and (min-width:601px){td.grp{min-width:128px}td.grp select{font-size:12px}}
 #nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* menu some só com o teclado aberto; caixas, cores, datas e controles não abrem teclado */
 @media(max-width:700px),(max-height:500px){body:has(input:not([type=checkbox],[type=color],[type=range],[type=file],[type=date],[type=time]):focus,textarea:focus) #nav{display:none}}
@@ -201,9 +204,16 @@ const LIB={
 "TRÍCEPS":["Tríceps corda no cabo","Tríceps barra no cabo","Tríceps testa","Tríceps francês","Mergulho entre bancos","Supino fechado"],
 "PEITO":["Supino reto com barra","Supino reto com halteres","Supino inclinado com halteres","Peck deck","Crucifixo com halteres","Crossover no cabo","Flexão de braços"],
 "OMBROS":["Desenvolvimento com halteres","Desenvolvimento na máquina","Elevação lateral com halteres","Elevação lateral no cabo","Elevação frontal","Crucifixo inverso","Encolhimento com halteres"],
-"PERNAS":["Agachamento livre","Leg press 45°","Cadeira extensora","Mesa flexora","Stiff com barra","Afundo com halteres","Agachamento búlgaro","Cadeira abdutora","Elevação pélvica","Panturrilha em pé","Panturrilha sentado"],
+"QUADRÍCEPS":["Agachamento livre","Leg press 45°","Cadeira extensora","Afundo com halteres","Agachamento búlgaro"],
+"POSTERIORES":["Mesa flexora","Cadeira flexora","Stiff com barra"],
+"GLÚTEOS":["Elevação pélvica","Glúteo no cabo","Cadeira abdutora"],
+"PANTURRILHAS":["Panturrilha em pé","Panturrilha sentado"],
+"PERNAS":[],
 "ABDÔMEN":["Abdominal na máquina","Abdominal infra no solo","Elevação de pernas na barra","Abdominal no cabo","Prancha"]};
 const GR=Object.keys(LIB);
+/* "PERNAS" foi dividido: exercício conhecido passa para o grupo novo; os outros continuam como estão */
+const grupo=(g,n)=>{if(g==="PERNAS"){const t=String(n||"").trim().toLowerCase();return GR.find(k=>LIB[k].some(x=>x.toLowerCase()===t))||g}return GR.includes(g)?g:""};
+const grupos=atual=>GR.filter(g=>g!=="PERNAS"||atual==="PERNAS");
 const KEY="ficha_treino_v1";
 const TH0={bg:"#ffffff",band:"#111827",bandt:"#ffffff",th:"#f3f4f6",tht:"#111827",rb:"#ffffff",rt:"#111827",tx:"#111827"};
 const PRE={"Padrão (claro)":TH0,
@@ -221,7 +231,7 @@ b.personal=b.personal||PERSONAL_PADRAO;b.academia=b.academia||ACADEMIA_PADRAO;
 if(x.semLogo===true){b.semLogo=true;b.logo=""}
 const lh=Number(x.logoh);if(lh>=30&&lh<=200)b.logoh=lh;
 if(x.theme&&typeof x.theme==="object")Object.keys(TH0).forEach(k=>{if(typeof x.theme[k]==="string"&&/^#[0-9a-f]{6}$/i.test(x.theme[k]))b.theme[k]=x.theme[k]});
-if(Array.isArray(x.days)&&x.days.length)b.days=x.days.slice(0,12).map(d=>({nome:S(d&&d.nome),exs:(Array.isArray(d&&d.exs)?d.exs:[]).slice(0,40).map(e=>({g:GR.includes(e&&e.g)?e.g:"",n:S(e&&e.n),s:S(e&&e.s),r:S(e&&e.r),c:S(e&&e.c),d:S(e&&e.d),o:S(e&&e.o),...(e&&e.m?{m:S(e.m,60),...(e.j===true?{j:true}:{})}:{})}))}));
+if(Array.isArray(x.days)&&x.days.length)b.days=x.days.slice(0,12).map(d=>({nome:S(d&&d.nome),exs:(Array.isArray(d&&d.exs)?d.exs:[]).slice(0,40).map(e=>({g:grupo(e&&e.g,S(e&&e.n)),n:S(e&&e.n),s:S(e&&e.s),r:S(e&&e.r),c:S(e&&e.c),d:S(e&&e.d),o:S(e&&e.o),...(e&&e.m?{m:S(e.m,60),...(e.j===true?{j:true}:{})}:{})}))}));
 return b}
 /* sincronização: preencher com os dois valores públicos do projeto Firebase; vazios, o recurso não aparece */
 const NUVEM={chave:"AIzaSyAwqHkvEg7FmDTB2jANH40y2NUXt9ZVWMI",banco:"https://servidor-app-personal-default-rtdb.firebaseio.com",login:"https://identitytoolkit.googleapis.com/v1",renova:"https://securetoken.googleapis.com/v1"};
@@ -272,7 +282,7 @@ const b=x.bib||{};
 return{alunos,ativo:alunos.some(a=>a.id===x.ativo)?x.ativo:alunos[0].id,
 perfil:copia(pick(clean(x.perfil),PF)),
 modelos:lista(x.modelos).map(m=>({id:txt(m.id,40)||uid(),nome:txt(m.nome,80),days:fichaDe({days:m.days}).days})),
-bib:{ex:lista(b.ex).filter(e=>txt(e.n,300)&&GR.includes(e.g)).map(e=>({n:txt(e.n,300),g:e.g})),frases:(Array.isArray(b.frases)?b.frases:[]).filter(f=>typeof f==="string"&&f).map(f=>f.slice(0,300))},
+bib:{ex:lista(b.ex).filter(e=>txt(e.n,300)&&GR.includes(e.g)).map(e=>({n:txt(e.n,300),g:grupo(e.g,txt(e.n,300))})),frases:(Array.isArray(b.frases)?b.frases:[]).filter(f=>typeof f==="string"&&f).map(f=>f.slice(0,300))},
 backupEm:txt(x.backupEm,10),
 extras:{data:ehData(x.extras&&x.extras.data),ids:(x.extras&&Array.isArray(x.extras.ids)?x.extras.ids:[]).filter(i=>typeof i==="string")},
 textos:Object.fromEntries(Object.keys(TEXTOS).map(k=>[k,txt(x.textos&&x.textos[k],500)||TEXTOS[k]]))}}
@@ -309,7 +319,7 @@ paginar()}
 function inp(o,k,a){const dt=a.type==="date",pv=h("span",{class:"pv"},dt?dmy(o[k]):o[k]),el=h(a.type==="textarea"?"textarea":"input",{maxlength:k==="obs"?2000:300,...a});el.value=o[k];
 el.oninput=()=>{o[k]=el.value;pv.textContent=dt?dmy(el.value):el.value;save();upd()};return[el,pv]}
 function fld(lbl,k,a,wide){return h("div",{class:wide?"wide":""},h("label",{},lbl),inp(D,k,a||{type:"text"}))}
-function sel(o,k){const pv=h("span",{class:"pv"},o[k]),el=h("select",{"aria-label":"Grupo muscular"},h("option",{value:""},"—"),GR.map(g=>h("option",{value:g},g)));el.value=o[k];
+function sel(o,k){const pv=h("span",{class:"pv"},o[k]),el=h("select",{"aria-label":"Grupo muscular"},h("option",{value:""},"—"),grupos(o[k]).map(g=>h("option",{value:g},g)));el.value=o[k];
 el.onchange=()=>{o[k]=el.value;pv.textContent=el.value;save()};return[el,pv]}
 function armBtn(txt,fn,cls,arm){const b=h("button",{class:cls||""},txt);let on=false;b.onclick=()=>{if(!on){on=true;b.textContent=arm||"Toque de novo";b.classList.add("arm");setTimeout(()=>{on=false;b.textContent=txt;b.classList.remove("arm")},3000)}else fn()};return b}
 /* toque duplo sem querer: depois do primeiro toque a tela muda, e o segundo cairia em outro botão ou na confirmação */
@@ -469,13 +479,13 @@ h("div",{class:"row"},h("button",{onclick:()=>{if(!n.value.trim()){alert("Dê um
 DB.modelos.length?DB.modelos.map(m=>linha(m.nome+" · "+m.days.length+" treino(s)",
 h("button",{onclick:()=>{if(D.days.some(d=>d.exs.length)&&!confirm("Trocar os treinos desta ficha pelos do modelo? A ficha atual vai para o histórico."))return;save();arquivar(atual());atual().ficha.days=copia(m.days);zeraTreino(atual());if(tudo())msg("Modelo aplicado.")}},"Usar"),
 armBtn("Excluir",()=>{DB.modelos=DB.modelos.filter(y=>y.id!==m.id);persist();render()}))):h("div",{class:"hint"},"Monte os treinos na ficha e salve aqui para reaproveitar."))}
-function cardBib(){const n=h("input",{type:"text",maxlength:300,placeholder:"Nome do exercício","aria-label":"Novo exercício"}),g=h("select",{"aria-label":"Grupo do novo exercício"},GR.map(x=>h("option",{value:x},x))),f=h("input",{type:"text",maxlength:300,placeholder:"Observação que você repete","aria-label":"Nova observação"});
+function cardBib(){const n=h("input",{type:"text",maxlength:300,placeholder:"Nome do exercício","aria-label":"Novo exercício"}),g=h("select",{"aria-label":"Grupo do novo exercício"},grupos().map(x=>h("option",{value:x},x))),f=h("input",{type:"text",maxlength:300,placeholder:"Observação que você repete","aria-label":"Nova observação"});
 const fim=()=>{persist();render()};
 return card("bib","Minha biblioteca",h("div",{class:"row"},n,g,h("button",{onclick:()=>{const v=n.value.trim();if(!v)return;if(exg(v)){msg("Esse exercício já está na lista.");alert("Esse exercício já está na lista.");return}DB.bib.ex.push({n:v,g:g.value});fim()}},"Adicionar exercício")),
 DB.bib.ex.map((e,i)=>linha(e.n+" · "+e.g,armBtn("Excluir",()=>{DB.bib.ex.splice(i,1);fim()}))),
 h("div",{class:"row"},f,h("button",{onclick:()=>{const v=f.value.trim();if(!v||DB.bib.frases.includes(v))return;DB.bib.frases.push(v);fim()}},"Adicionar observação")),
 DB.bib.frases.map((t,i)=>linha(t,armBtn("Excluir",()=>{DB.bib.frases.splice(i,1);fim()}))))}
-const todosEx=()=>GR.flatMap(g=>LIB[g].map(n=>({n,g}))).concat(DB.bib.ex);
+const todosEx=()=>{const fixos=GR.flatMap(g=>LIB[g].map(n=>({n,g}))),tem=new Set(fixos.map(e=>e.n.toLowerCase()));return fixos.concat(DB.bib.ex.filter(e=>!tem.has(e.n.toLowerCase())))};
 const exg=nome=>(todosEx().find(e=>e.n.toLowerCase()===nome.trim().toLowerCase())||{}).g;
 /* lista completa para escolher no toque: no celular, o teclado só mostra três sugestões */
 /* métodos de treino: nome, explicação e quantos exercícios ficam ligados (0 = um só) */
@@ -518,7 +528,7 @@ if(caixa){caixa.checked=ligado(exs,i);caixa.onchange=()=>{if(caixa.checked){e.m=
 return[h("div",{class:"metodo noprint"},h("button",{type:"button",class:e.m?"com":"",onclick:()=>escolherMetodo(exs,i)},"Método: "+(rot||"Padrão")),h("button",{type:"button",class:"q","aria-label":"O que é este método",onclick:()=>explicarMetodo(e.m)},"?")),
 caixa?h("label",{class:"junto-de noprint"},caixa," Junto com o de cima"):null,
 rot?h("span",{class:"pronly"},rot):null]}
-function escolherEx(ex,g,n){const sg=h("select",{"aria-label":"Mostrar grupo"},h("option",{value:""},"Todos os grupos"),GR.map(x=>h("option",{value:x},x)));sg.value=GR.includes(ex.g)?ex.g:"";
+function escolherEx(ex,g,n){const sg=h("select",{"aria-label":"Mostrar grupo"},h("option",{value:""},"Todos os grupos"),grupos(todosEx().some(e=>e.g==="PERNAS")?"PERNAS":"").map(x=>h("option",{value:x},x)));sg.value=todosEx().some(e=>e.g===ex.g)?ex.g:"";
 const busca=h("input",{type:"text",placeholder:"Buscar pelo nome","aria-label":"Buscar exercício",autocomplete:"off"}),lista=h("div",{class:"exop"});
 const sem=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const usar=e=>{fecharModal();n[0].value=e.n;n[0].dispatchEvent(new Event("input"));ex.g=e.g;g[0].value=e.g;g[1].textContent=e.g;save()};
@@ -783,7 +793,7 @@ a.pagamentos.length?[h("label",{style:"margin-top:12px"},"Pagamentos"),a.pagamen
 a.presencas.length?[h("label",{style:"margin-top:12px"},"Presenças: "+a.presencas.filter(r=>r.status==="veio").length+" · Faltas: "+a.presencas.filter(r=>r.status==="faltou").length),a.presencas.slice(0,12).map(r=>linha(dmy(r.data)+" · "+(r.status==="veio"?"Veio":"Faltou")+" · "+r.treino))]:null)}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)return;saudacao();if(lido()!==ultimo)recarregar();if(diaVisto!==hoje()){if(diaVisto.slice(0,7)!==hoje().slice(0,7))mesPainel="";diaVisto=hoje();render()}});
 /* ---------- sincronização entre aparelhos ---------- */
-const ESQUEMA=2;
+const ESQUEMA=3;
 const gravaEst=e=>localStorage.setItem(KEYN,JSON.stringify(e));
 /* durante a sincronização: quem tocou em Sair no meio do envio continua fora */
 const guardaEst=e=>{if(est())gravaEst(e)};
@@ -948,7 +958,7 @@ const g=sel(ex,"g"),n=inp(ex,"n",{type:"text",list:"exlist",placeholder:"Exercí
 if(ex===newEx){n[0].setAttribute("data-new","1");newEx=null}
 n[0].onchange=()=>{const gg=exg(ex.n);if(gg&&ex.g!==gg){ex.g=gg;g[0].value=gg;g[1].textContent=gg;save()}};
 const mv=k=>{if(moverEx(d.exs,i,k)){save();render()}};
-return h("tr",{class:posGrupo(d.exs,i)?"grupo-ex":""},h("td",{class:"n"},i+1),h("td",{},g),h("td",{style:"min-width:200px"},h("div",{class:"exc"},n,h("button",{type:"button",class:"exb noprint","aria-label":"Ver lista de exercícios",onclick:()=>escolherEx(ex,g,n)},"▾")),campoMetodo(d.exs,i)),h("td",{style:"width:58px"},s),h("td",{style:"width:84px"},r),h("td",{style:"width:72px"},c),h("td",{style:"width:84px"},dd),h("td",{style:"min-width:140px"},o),
+return h("tr",{class:posGrupo(d.exs,i)?"grupo-ex":""},h("td",{class:"n"},i+1),h("td",{class:"grp"},g),h("td",{class:"exn",style:"min-width:200px"},h("div",{class:"exc"},n,h("button",{type:"button",class:"exb noprint","aria-label":"Ver lista de exercícios",onclick:()=>escolherEx(ex,g,n)},"▾")),campoMetodo(d.exs,i)),h("td",{style:"width:58px"},s),h("td",{style:"width:84px"},r),h("td",{style:"width:72px"},c),h("td",{style:"width:84px"},dd),h("td",{style:"min-width:140px"},o),
 h("td",{class:"ctl noprint"},h("button",{onclick:()=>mv(-1),"aria-label":"Subir"},"↑")," ",h("button",{onclick:()=>mv(1),"aria-label":"Descer"},"↓")," ",(b=>(b.setAttribute("aria-label","Remover"),b))(armBtn("✕",()=>{tirarEx(d.exs,i);save();render()},"","✕?"))))});
 const head=h("tr",{},["Nº","Grupo","Exercício","Séries","Reps","Carga","Descanso","Observações"].map(t=>h("th",{},t)),h("th",{class:"noprint"},""));
 const tbl=d.exs.length?h("div",{class:"tw"},h("table",{},h("thead",{},head),h("tbody",{},rows))):h("div",{class:"empty noprint"},"Nenhum exercício ainda. Toque em “＋ Adicionar exercício”.");

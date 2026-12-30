@@ -27,9 +27,9 @@ function quebrar(texto,max,tam,neg){const saida=[];
     saida.push(linha)}
   return saida}
 /* texto de uma célula: se uma palavra não cabe na coluna, diminui a letra dessa célula, até 70% */
-function celula(texto,max,tam,neg){
+function celula(texto,max,tam,neg,menor=0.7){
   const maior=Math.max(0,...limpar(texto).replace(/[-\/–]/g,"$& ").split(/\s+/).map(p=>largura(p,tam,neg)));let corpo=tam;
-  if(maior>max){const c=Math.floor(tam*max/maior*100)/100;if(c>=Math.max(6.5,tam*0.7))corpo=c}
+  if(maior>max){const c=Math.floor(tam*max/maior*100)/100;if(c>=Math.max(6,tam*menor))corpo=c}
   return{corpo,linhas:quebrar(texto,max,corpo,neg)}}
 const hexa=t=>{let s="";for(const c of t){const n=EXTRA[c]||c.charCodeAt(0);s+=(n<256?n:63).toString(16).padStart(2,"0")}return "<"+s+">"};
 const rgb=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(" ");
@@ -116,7 +116,7 @@ async function gerar(F,op){
     /* linha mais alta que uma folha é dividida: nada pode passar da margem de baixo */
     const nomeDia=d.nome||"",livre=H-2*M-(linhasCont.length*11+16)-altTitulo(nomeDia+" (continuação)")-altTh-(junto?0:ALT_ASSINA)-2*folga,cabem=Math.max(1,Math.floor(livre/entre));
     const linhas=d.exs.flatMap((e,i)=>{const v={n:String(i+1),g:e.g,ex:e.n,s:e.s,r:e.r,c:e.c,d:e.d,o:e.o};
-      const cel=cols.map(c=>{const x=celula(v[c.k]||"",c.w-6,tam,c.k==="ex"),nb=x.linhas.length;if(c.k==="ex"&&e.rot){const m=celula(e.rot,c.w-6,x.corpo,false);x.linhas=x.linhas.concat(m.linhas)}return {...x,nb}}),total=Math.max(...cel.map(x=>x.linhas.length)),partes=[];
+      const cel=cols.map(c=>{const x=celula(v[c.k]||"",c.w-6,tam,c.k==="ex",c.k==="g"?0.55:0.7),nb=x.linhas.length;if(c.k==="ex"&&e.rot){const m=celula(e.rot,c.w-6,x.corpo,false);x.linhas=x.linhas.concat(m.linhas)}return {...x,nb}}),total=Math.max(...cel.map(x=>x.linhas.length)),partes=[];
       for(let k=0;k<total;k+=cabem)partes.push({lig:e.lig,cab:e.cab&&!k,cel:cel.map(x=>({corpo:x.corpo,nb:x.nb-k,linhas:x.linhas.slice(k,k+cabem)})),h:Math.min(cabem,total-k)*entre+2*folga});
       return partes});
     /* exercícios ligados ficam juntos na mesma folha, quando cabem; o título acompanha o conjunto */
